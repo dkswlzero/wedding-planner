@@ -188,6 +188,11 @@ main{padding-bottom:180px}
 .tile .ck{position:absolute;left:6px;top:6px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800}
 .tile.on .ck{background:#111;border-color:#fff}
 .tile.on img{opacity:.75}
+.srcs{display:grid;gap:10px}
+.src{display:grid;gap:4px;text-align:left;border:1px solid var(--line);border-radius:14px;padding:16px;min-height:72px}
+.src b{font-size:16px}.src span{font-size:13px;color:var(--mute)}
+.src:disabled{opacity:.45}
+.src:active{background:var(--soft)}
 .tile.upl{display:grid;place-items:center;border:1.5px dashed var(--line);background:var(--bg);font-size:13px;font-weight:700;line-height:1.35;color:var(--ink)}
 .tm-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .tm-row input{flex:1}
@@ -223,7 +228,9 @@ let db=null,assets=null,dragging=false,pending=false,selArm=false;
 const sorts=[];
 
 const toast=(t)=>{const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2400)};
-const photos=()=>[...S.photos.values()].sort((a,b)=>a.order-b.order);
+// look:true 사진은 촬영 컨셉에서 앨범으로 바로 올린 것 → 사진 정리에는 안 보임
+const allPhotos=()=>[...S.photos.values()].sort((a,b)=>a.order-b.order);
+const photos=()=>allPhotos().filter(p=>!p.look);
 const looks=()=>[...S.looks.values()].sort((a,b)=>a.order-b.order);
 const P=id=>S.photos.get(id);
 const tagList=()=>[...new Set([...(S.tags||BG),...[...S.photos.values()].map(p=>p.bg).filter(Boolean)])];
@@ -345,7 +352,7 @@ async function autoCrop(blob){
 let cropping=false;
 async function cropAll(){
   if(cropping||!assets)return;cropping=true;
-  const todo=photos().filter(p=>!p.cropped&&!p.cropChecked);let done=0,ok=0;
+  const todo=allPhotos().filter(p=>!p.cropped&&!p.cropChecked);let done=0,ok=0;
   for(const p0 of todo){
     toast(`캡처 자르는 중 ${++done}/${todo.length}`);
     const p=P(p0.id);if(!p)continue;
@@ -517,7 +524,7 @@ async function saveFile(name,blob){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return {status:'saved'};
 }
 async function collectSrc(max){
-  const ps=photos(),src={};let i=0;
+  const ps=allPhotos(),src={};let i=0;
   for(const p of ps){toast(`사진 담는 중 ${++i}/${ps.length}`);
     try{const b=await fetch(p.url).then(r=>r.blob());src[p.id]=await blobToData(await shrink(b,max))}catch{}}
   return src;
@@ -527,7 +534,7 @@ async function exportApp(){
   try{
     const src=await collectSrc(1400);
     const seed={sid:Date.now().toString(36),info:S.info,tags:tagList(),looks:looks().map(({_arm,...l})=>l),
-      photos:photos().filter(p=>src[p.id]).map(({url,assetId,orig,busy,...p})=>({...p,src:src[p.id]}))};
+      photos:allPhotos().filter(p=>src[p.id]).map(({url,assetId,orig,busy,...p})=>({...p,src:src[p.id]}))};
     const json=JSON.stringify(seed).replace(/</g,'\\u003c');
     const html=`<!DOCTYPE html>\n<html lang="ko">\n<head>\n${APP.head}\n</head>\n<body>\n${APP.body}\n<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"><\/script>\n<script type="application/json" id="seed">${json}<\/script>\n<script>${APP.code}<\/script>\n</body>\n</html>`;
     toast('파일 만드는 중…');
@@ -594,6 +601,13 @@ function renderLooks(){
 }
 
 /* ---------- 사진 고르기 ---------- */
+// 컨셉 전용(look) 사진이 더 이상 어떤 착장에도 안 쓰이면 지워요
+function dropIfOrphan(id){
+  const p=id&&P(id);if(!p||!p.look)return;
+  const used=looks().some(l=>SLOTS.some(x=>l[x[0]]===id)||(l.shots||[]).includes(id));if(used)return;
+  S.photos.delete(id);if(db)db.doc('photos/'+id).delete().catch(()=>{});
+  if(assets&&p.assetId)assets.delete(p.assetId).catch(()=>{});
+}
 let pick=null;
 function openPicker(lookId,field){
   const l=S.looks.get(lookId);const slot=SLOTS.find(s=>s[0]===field);
@@ -601,18 +615,30 @@ function openPicker(lookId,field){
   let filter='all';
   if(slot&&photos().some(p=>p.kind===slot[2]))filter=slot[2];
   if(multi&&(l.bg||[]).length&&photos().some(p=>p.bg===l.bg[0]))filter=l.bg[0];
-  pick={lookId,field,multi,filter,sel:new Set(multi?(l.shots||[]):[l[field]].filter(Boolean)),title:multi?'꼭 찍을 컷':slot[1]};
+  pick={mode:'choose',lookId,field,multi,filter,sel:new Set(multi?(l.shots||[]):[l[field]].filter(Boolean)),title:multi?'꼭 찍을 컷':slot[1]};
   renderPicker();$('#sheet').hidden=false;
 }
 function renderPicker(){
   const all=photos();
+  if(pick.mode==='choose'){
+    const cur=pick.multi?[...pick.sel].filter(P):[...pick.sel].filter(P).slice(0,1);
+    $('#panel').innerHTML=`<div class="grab"></div>
+    <div class="ph-top"><h3>${esc(pick.title)}</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
+    ${cur.length?`<div class="shots" style="margin-bottom:14px">${cur.map(id=>`<span class="s">${img(id)}</span>`).join('')}</div>`:''}
+    <div class="srcs">
+      <button class="src" data-act="src-album"><b>앨범에서 올리기</b><span>휴대폰 사진을 바로 넣어요. 사진 정리에는 추가되지 않아요.</span></button>
+      <button class="src" data-act="src-lib"${all.length?'':' disabled'}><b>사진 정리에서 고르기</b><span>${all.length?`정리해 둔 사진 ${all.length}장 중에서 골라요.`:'사진 정리에 사진이 아직 없어요.'}</span></button>
+    </div>
+    <div class="acts">${!pick.multi&&pick.sel.size?'<button class="ghost" data-act="clearpick">비우기</button>':''}${pick.multi&&pick.sel.size?'<button class="ghost" data-act="clearshots">모두 빼기</button>':''}</div>`;
+    return;
+  }
   const tags=[...new Set(all.flatMap(p=>[p.bg,p.kind]).filter(Boolean))];
   const list=all.filter(p=>matches(p,pick.filter));
   $('#panel').innerHTML=`<div class="grab"></div>
-  <div class="ph-top"><h3>${esc(pick.title)} 고르기</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
+  <div class="ph-top"><button class="icon" data-act="back" aria-label="뒤로">‹</button><h3 style="flex:1;margin-left:4px">사진 정리에서 고르기</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
   ${all.length?`<div class="chips">${['all',...tags].map(t=>`<button class="chip" data-pf="${esc(t)}" aria-pressed="${pick.filter===t}">${t==='all'?'전체':'#'+esc(t)}</button>`).join('')}</div>
-  <div class="grid"><button class="tile upl" data-act="uppick"><span>+<br>앨범에서<br>올리기</span></button>${list.map(p=>`<button class="tile${pick.sel.has(p.id)?' chosen':''}" data-pick="${esc(p.id)}"><img src="${esc(p.url)}" alt="" loading="lazy">${p.bg?`<span class="tg">#${esc(p.bg)}</span>`:''}</button>`).join('')}</div>`
-  :`<div class="empty"><h2>사진이 아직 없어요</h2><p>앨범에서 바로 올릴 수 있어요.</p><button class="add" data-act="uppick">사진 올리기</button></div>`}
+  <div class="grid">${list.map(p=>`<button class="tile${pick.sel.has(p.id)?' chosen':''}" data-pick="${esc(p.id)}"><img src="${esc(p.url)}" alt="" loading="lazy">${p.bg?`<span class="tg">#${esc(p.bg)}</span>`:''}</button>`).join('')}</div>`
+  :`<div class="empty"><h2>사진 정리에 사진이 없어요</h2></div>`}
   <div class="acts">${!pick.multi&&pick.sel.size?'<button class="ghost" data-act="clearpick">비우기</button>':''}${pick.multi?`<button class="primary" data-act="donepick">${pick.sel.size}장 선택 완료</button>`:''}</div>`;
 }
 
@@ -649,11 +675,11 @@ $('#file').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.
 $('#file2').addEventListener('change',async e=>{
   const files=[...e.target.files];e.target.value='';if(!pick||!files.length)return;
   const pk=pick,slot=SLOTS.find(x=>x[0]===pk.field);
-  const ids=await addFiles(files,slot?{kind:slot[2]}:{});
+  const ids=await addFiles(files,slot?{kind:slot[2],look:true}:{look:true});
   if(!ids.length)return;
   const l=S.looks.get(pk.lookId);if(!l)return;
-  if(pk.multi){ids.forEach(id=>pk.sel.add(id));if(pick===pk)renderPicker()}
-  else{saveLook({...l,[pk.field]:ids[0]});if(pick===pk)closeSheet();else schedule();toast(slot[1]+' 넣었어요')}
+  if(pk.multi){const cur=S.looks.get(pk.lookId);saveLook({...cur,shots:[...new Set([...(cur.shots||[]),...ids])]});if(pick===pk)closeSheet();toast(ids.length+'장 넣었어요')}
+  else{const old=l[pk.field];saveLook({...l,[pk.field]:ids[0]});dropIfOrphan(old);if(pick===pk)closeSheet();else schedule();toast(slot[1]+' 넣었어요')}
 });
 $('#groupBtn').addEventListener('click',()=>{S.grouped=!S.grouped;render()});
 $('#selBtn').addEventListener('click',()=>{S.sel=S.sel?null:new Set();selArm=false;render()});
@@ -724,7 +750,7 @@ $('#looks').addEventListener('click',e=>{
   const b=e.target.closest('[data-lbg]');
   if(b){const t=b.dataset.lbg,set=new Set(l.bg||[]);set.has(t)?set.delete(t):set.add(t);saveLook({...l,bg:[...set]});render();return}
   if(e.target.closest('[data-act=dellook]')){
-    if(l._arm){S.looks.delete(l.id);if(db)db.doc('looks/'+l.id).delete().catch(()=>{});looks().forEach((x,i)=>x.order!==i&&saveLook({...x,order:i}))}
+    if(l._arm){S.looks.delete(l.id);[...SLOTS.map(x=>l[x[0]]),...(l.shots||[])].forEach(dropIfOrphan);if(db)db.doc('looks/'+l.id).delete().catch(()=>{});looks().forEach((x,i)=>x.order!==i&&saveLook({...x,order:i}))}
     else{S.looks.set(l.id,{...l,_arm:true});setTimeout(()=>{const x=S.looks.get(l.id);if(x?._arm){const {_arm,...c}=x;S.looks.set(l.id,c);schedule()}},2500)}
     render();
   }
@@ -753,10 +779,13 @@ $('#panel').addEventListener('click',e=>{
     const l=S.looks.get(pick.lookId);
     if(t){const id=t.dataset.pick;
       if(pick.multi){pick.sel.has(id)?pick.sel.delete(id):pick.sel.add(id);return renderPicker()}
-      saveLook({...l,[pick.field]:id});return closeSheet()}
-    if(e.target.closest('[data-act=uppick]')){const f=$('#file2');f.multiple=pick.multi;f.click();return}
-    if(e.target.closest('[data-act=clearpick]')){saveLook({...l,[pick.field]:''});return closeSheet()}
-    if(e.target.closest('[data-act=donepick]')){const keep=(l.shots||[]).filter(id=>pick.sel.has(id));const add=[...pick.sel].filter(id=>!keep.includes(id));saveLook({...l,shots:[...keep,...add]});return closeSheet()}
+      const old=l[pick.field];saveLook({...l,[pick.field]:id});dropIfOrphan(old);return closeSheet()}
+    if(e.target.closest('[data-act=src-album]')){const f=$('#file2');f.multiple=pick.multi;f.click();return}
+    if(e.target.closest('[data-act=src-lib]')){pick.mode='grid';return renderPicker()}
+    if(e.target.closest('[data-act=back]')){pick.mode='choose';return renderPicker()}
+    if(e.target.closest('[data-act=clearshots]')){const old=l.shots||[];saveLook({...l,shots:[]});old.forEach(dropIfOrphan);return closeSheet()}
+    if(e.target.closest('[data-act=clearpick]')){const old=l[pick.field];saveLook({...l,[pick.field]:''});dropIfOrphan(old);return closeSheet()}
+    if(e.target.closest('[data-act=donepick]')){const keep=(l.shots||[]).filter(id=>pick.sel.has(id));const add=[...pick.sel].filter(id=>!keep.includes(id));saveLook({...l,shots:[...keep,...add]});(l.shots||[]).filter(id=>!pick.sel.has(id)).forEach(dropIfOrphan);return closeSheet()}
     return;
   }
   const p=P(cur);if(!p)return;
