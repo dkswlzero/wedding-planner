@@ -201,6 +201,8 @@ main{padding-bottom:180px}
 .tile .ck{position:absolute;left:6px;top:6px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800}
 .tile.on .ck{background:#111;border-color:#fff}
 .tile.on img{opacity:.75}
+.tile.off img{opacity:.3;filter:grayscale(1)}
+.tile.chosen .ck{background:#111;border-color:#fff}
 .srcs{display:grid;gap:10px}
 .adj-frame{width:min(100%,320px);aspect-ratio:3/4;margin:0 auto;border-radius:14px;overflow:hidden;background:var(--soft);touch-action:none;cursor:grab;position:relative}
 .adj-frame img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;user-select:none;-webkit-user-select:none}
@@ -593,7 +595,7 @@ function renderPhotoSheet(){
     <button class="ghost danger" data-act="delphoto">${delArm?'한 번 더 누르면 삭제':'삭제'}</button>
   </div>`;
 }
-function closeSheet(){if(shotEd){const i=$('#shotCap');if(i)saveShotCap(i.value)}$('#sheet').hidden=true;cur=null;pick=null;adj=null;shotEd=null;tm=false;tmArm='';S.selTag=false;schedule()}
+function closeSheet(){dEd=false;if(shotEd){const i=$('#shotCap');if(i)saveShotCap(i.value)}$('#sheet').hidden=true;cur=null;pick=null;adj=null;shotEd=null;tm=false;tmArm='';S.selTag=false;schedule()}
 
 /* ---------- 촬영 컨셉 ---------- */
 const lookSorts=[];
@@ -763,19 +765,31 @@ async function photoRow(c,items,x0,x1,top,bottom){ // items:[{id,fr,cap}]
     drawPhoto(c,p?await loadImg(p.url):null,x,top,w,h,it.fr);
     if(it.cap)text(c,it.cap,x,top+h+30,17,{w:700,color:C.ink,max:w})}
 }
+async function photoGrid(c,items,x0,x1,top,bottom,cols=4,rows=2){
+  const gap=18,capH=items.some(x=>x.cap)?30:0;
+  let h=(bottom-top-(rows-1)*gap)/rows-capH,w=h*3/4;
+  if(cols*w+(cols-1)*gap>x1-x0){w=(x1-x0-(cols-1)*gap)/cols;h=w*4/3}
+  const sx=x0+(x1-x0-(cols*w+(cols-1)*gap))/2;
+  for(let k=0;k<items.length;k++){const it=items[k],p=P(it.id),cx=k%cols,cy=Math.floor(k/cols),x=sx+cx*(w+gap),y=top+cy*(h+capH+gap);
+    drawPhoto(c,p?await loadImg(p.url):null,x,y,w,h,it.fr,8);
+    if(it.cap)text(c,it.cap,x,y+h+22,14,{w:700,max:w})}
+}
+const DECK_SEC=[['cover','표지'],['looks','착장'],['cuts','찍고 싶은 컷'],['bg','배경별 사진']];
+const secOn=k=>!(S.info.deckOff||[]).includes(k);
 function deckPlan(){
   const ls=looks(),lib=photos(),i=S.info,pages=[];
-  pages.push({type:'cover'});
+  if(secOn('cover'))pages.push({type:'cover'});
   ls.forEach((l,n)=>{
-    pages.push({type:'look',l,n});
+    if(secOn('looks'))pages.push({type:'look',l,n});
     const shots=(l.shots||[]).filter(P),no=String(n+1).padStart(2,'0');
-    for(let k=0;k<shots.length;k+=4)pages.push({type:'grid',eyebrow:`LOOK ${no} · CUTS`,title:`${n+1}. ${l.title||'착장'} · 찍고 싶은 컷${k?' (계속)':''}`,sub:'사진 아래 메모를 참고해 주세요',note:'사진은 포즈·분위기 참고용이에요.',items:shots.slice(k,k+4).map(id=>({id,cap:l.cap?.[id]||''}))});
+    if(secOn('cuts'))for(let k=0;k<shots.length;k+=4)pages.push({type:'grid',eyebrow:`LOOK ${no} · CUTS`,title:`${n+1}. ${l.title||'착장'} · 찍고 싶은 컷${k?' (계속)':''}`,sub:'사진 아래 메모를 참고해 주세요',note:'사진은 포즈·분위기 참고용이에요.',items:shots.slice(k,k+4).map(id=>({id,cap:l.cap?.[id]||''}))});
   });
-  const groups=[...tagList().map(t=>[t,lib.filter(p=>p.bg===t)]),['기타',lib.filter(p=>!p.bg)]].filter(g=>g[1].length);
+  const inc=lib.filter(p=>!p.deckOff);
+  const groups=secOn('bg')?[...tagList().map(t=>[t,inc.filter(p=>p.bg===t)]),['기타',inc.filter(p=>!p.bg)]].filter(g=>g[1].length):[];
   for(const [t,ps] of groups){
     const used=ls.map((l,n)=>(l.bg||[]).includes(t)?`착장 ${n+1} · ${l.title||'착장'}`:'').filter(Boolean);
     const sub=[i.mood&&`원하는 느낌: ${i.mood}`,used.join(', '),'사진은 포즈 참고용이에요'].filter(Boolean).join('   |   ');
-    for(let k=0;k<ps.length;k+=4)pages.push({type:'grid',eyebrow:'Pose by space',title:`배경 · ${t}${k?' (계속)':''}`,sub,items:ps.slice(k,k+4).map(p=>({id:p.id,cap:p.memo||''}))});
+    for(let k=0;k<ps.length;k+=8)pages.push({type:'grid8',eyebrow:'Pose by space',title:`배경 · ${t}${k?' (계속)':''}`,sub,items:ps.slice(k,k+8).map(p=>({id:p.id,cap:p.memo||''}))});
   }
   return pages;
 }
@@ -819,10 +833,11 @@ async function drawPage(pg,n,total){
     for(const [k,v] of lookRows(l)){text(x,k,px+28,y,14,{w:700,color:C.acc});y=wrap(x,v,px+28,y+27,19,iw,k==='컨셉 · 요청'?2:1,{w:500})+10;if(y>bottom-80)break}
     if(l.memo&&y<bottom-60){text(x,'★ 꼭 찍어주세요',px+28,y,14,{w:700,color:C.acc});wrap(x,l.memo,px+28,y+27,18,iw,Math.max(1,Math.floor((bottom-y-40)/26)),{w:500,lh:1.4})}
     if(!lookRows(l).length&&!l.memo)wrap(x,'촬영 컨셉에서 드레스·헤어 설명과 요청을 적으면 여기에 나와요',px+28,y,17,iw,3,{w:500,color:C.mute});
-  }else{frame(x,pg,n,total);await photoRow(x,pg.items,M,DW-M,M+170,DH-100)}
+  }else if(pg.type==='grid8'){frame(x,pg,n,total);await photoGrid(x,pg.items,M,DW-M,M+150,DH-92)}
+  else{frame(x,pg,n,total);await photoRow(x,pg.items,M,DW-M,M+170,DH-100)}
   return new Promise(ok=>c.toBlob(b=>ok(b),'image/jpeg',.9));
 }
-function deckKey(){return JSON.stringify([S.info,tagList(),looks().map(({_arm,...l})=>l),photos().map(p=>[p.id,p.bg,p.order,p.url,p.memo])])}
+function deckKey(){return JSON.stringify([S.info,tagList(),looks().map(({_arm,...l})=>l),photos().map(p=>[p.id,p.bg,p.order,p.url,p.memo,!!p.deckOff])])}
 async function buildDeck(){
   const key=deckKey();if(deck.key===key&&deck.urls.length)return;if(deck.busy)return;
   deck.busy=true;const plan=deckPlan(),urls=[];
@@ -845,13 +860,29 @@ async function deckPdf(){
   }catch(e){toast(e?.code==='declined'?'저장을 취소했어요':'PDF를 만들지 못했어요. 인터넷 연결을 확인해 주세요')}
 }
 
+/* ---------- 슬라이드 빼고 넣기 ---------- */
+let dEd=false;
+function openDeckEdit(){dEd=true;renderDeckEdit();$('#sheet').hidden=false}
+function renderDeckEdit(){
+  const lib=photos(),groups=[...tagList().map(t=>[t,lib.filter(p=>p.bg===t)]),['기타',lib.filter(p=>!p.bg)]].filter(g=>g[1].length);
+  const on=lib.filter(p=>!p.deckOff).length;
+  $('#panel').innerHTML=`<div class="grab"></div>
+  <div class="ph-top"><h3>슬라이드 빼고 넣기</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
+  <div class="lab">넣을 페이지</div>
+  <div class="wrapchips">${DECK_SEC.map(([k,lab])=>`<button class="chip" data-sec="${k}" aria-pressed="${secOn(k)}">${secOn(k)?'✓ ':''}${lab}</button>`).join('')}</div>
+  <div class="lab">배경별 사진 <em>${on}/${lib.length}장 들어가요 · 누르면 빼고 넣어요</em></div>
+  ${groups.map(([t,ps])=>`<div class="gsec"><h2 style="font-size:16px">#${esc(t)}<span>${ps.filter(p=>!p.deckOff).length}/${ps.length}장</span><button class="ghost" style="margin-left:auto;min-height:32px;font-size:13px" data-gall="${esc(t)}">${ps.some(p=>p.deckOff)?'모두 넣기':'모두 빼기'}</button></h2>
+    <div class="grid">${ps.map(p=>`<button class="tile${p.deckOff?' off':' chosen'}" data-dk="${esc(p.id)}"><img src="${esc(p.url)}" alt="" loading="lazy"><span class="ck">${p.deckOff?'':'✓'}</span></button>`).join('')}</div></div>`).join('')}
+  <div class="acts"><button class="primary" data-act="close">완료</button></div>`;
+}
+
 /* ---------- 시안 보기 ---------- */
 function renderPreview(){
   const ls=looks(),i=S.info;
   const seg=`<div class="pv-seg" role="tablist"><button data-pv="sum" aria-selected="${S.pv!=='deck'}">요약</button><button data-pv="deck" aria-selected="${S.pv==='deck'}">슬라이드 (PPT)</button></div>`;
   if(S.pv==='deck'){
     const ready=deck.key===deckKey()&&deck.urls.length;
-    $('#pv').innerHTML=seg+(ready?`<div class="pv-acts"><button class="primary" data-act="pdf">PDF로 저장</button></div><p class="hint" style="margin:-6px 0 14px">${deck.urls.length}장 · 사진을 고치면 슬라이드도 자동으로 다시 만들어져요.</p><div class="deck">${deck.urls.map(u=>`<img src="${u}" alt="">`).join('')}</div>`:`<p class="hint" id="deckMsg" style="padding:40px 0;text-align:center">슬라이드 만드는 중…</p>`);
+    $('#pv').innerHTML=seg+(ready?`<div class="pv-acts"><button class="primary" data-act="pdf">PDF로 저장</button><button class="primary sec" data-act="deckedit">빼고 넣기</button></div><p class="hint" style="margin:-6px 0 14px">${deck.urls.length}장 · 사진을 고치면 슬라이드도 자동으로 다시 만들어져요.</p><div class="deck">${deck.urls.map(u=>`<img src="${u}" alt="">`).join('')}</div>`:`<p class="hint" id="deckMsg" style="padding:40px 0;text-align:center">슬라이드 만드는 중…</p>`);
     if(!ready)buildDeck();
     return;
   }
@@ -976,6 +1007,7 @@ $('#looks').addEventListener('change',e=>{
 $('#pv').addEventListener('click',async e=>{
   const sg=e.target.closest('[data-pv]');if(sg){S.pv=sg.dataset.pv;try{localStorage.setItem('wpv',S.pv)}catch{}renderPreview();return}
   if(e.target.closest('[data-act=pdf]'))return deckPdf();
+  if(e.target.closest('[data-act=deckedit]'))return openDeckEdit();
   if(e.target.closest('[data-act=copy]')){try{await navigator.clipboard.writeText(asText());toast('복사했어요')}catch{toast('복사가 막혀 있어요. 화면을 캡처해 주세요')}}
 });
 
@@ -986,6 +1018,14 @@ $('#panel').addEventListener('click',e=>{
     if(u){const i=+u.dataset.tmup;if(i>0){const l=tagList();[l[i-1],l[i]]=[l[i],l[i-1]];saveTags(l);renderTM();schedule()}return}
     const d=e.target.closest('[data-tmdel]');
     if(d){const t=d.dataset.tmdel;if(tmArm===t)deleteTag(t);else{tmArm=t;renderTM()}}
+    return;
+  }
+  if(dEd){
+    const sc=e.target.closest('[data-sec]');
+    if(sc){const k=sc.dataset.sec,off=new Set(S.info.deckOff||[]);off.has(k)?off.delete(k):off.add(k);S.info={...S.info,deckOff:[...off]};saveInfo();return renderDeckEdit()}
+    const t=e.target.closest('[data-dk]');if(t){const p=P(t.dataset.dk);if(p)savePhoto({...p,deckOff:!p.deckOff});return renderDeckEdit()}
+    const g=e.target.closest('[data-gall]');
+    if(g){const tg=g.dataset.gall,ps=photos().filter(p=>tg==='기타'?!p.bg:p.bg===tg),anyOff=ps.some(p=>p.deckOff);ps.forEach(p=>{if(!!p.deckOff===anyOff)savePhoto({...p,deckOff:!anyOff})});return renderDeckEdit()}
     return;
   }
   if(shotEd){
