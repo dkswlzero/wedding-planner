@@ -235,6 +235,10 @@ main{padding-bottom:180px}
 .tile .hb{position:absolute;right:4px;bottom:4px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;color:#fff;background:rgba(0,0,0,.35);backdrop-filter:blur(4px)}
 .tile .hb.on{background:#fff;color:#111}
 .tile .lk{position:absolute;left:6px;top:6px;font-size:11px;font-weight:700;color:#111;background:#fff;padding:2px 7px;border-radius:999px}
+.tile .lk.both{background:#ff4f87;color:#fff}
+.tile .hb.both{background:#ff4f87;color:#fff}
+.tile.both{box-shadow:inset 0 0 0 3px #ff4f87}
+.tile.both::after{content:'';position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 3px #ff4f87;pointer-events:none}
 .tile .tg{max-width:calc(100% - 50px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile.off img{opacity:.3;filter:grayscale(1)}
 .tile.chosen .ck{background:#111;border-color:#fff}
@@ -321,12 +325,12 @@ function matches(p,f){if(f==='__like')return liked(p,'bride')||liked(p,'groom');
 function likeBadge(p){
   const b=liked(p,'bride'),g=liked(p,'groom'),me=liked(p,S.who);
   const who=b&&g?'둘 다':b?WHO.bride:g?WHO.groom:'';
-  return `${who?`<span class="lk">♥ ${who}</span>`:''}<span class="hb${me?' on':''}" data-like="${esc(p.id)}" role="button" aria-label="좋아요">${me?'♥':'♡'}</span>`;
+  return `${who?`<span class="lk${b&&g?' both':''}">♥ ${who}</span>`:''}<span class="hb${me?' on':''}${b&&g?' both':''}" data-like="${esc(p.id)}" role="button" aria-label="좋아요">${me?'♥':'♡'}</span>`;
 }
 function toggleLike(id){const p=P(id);if(!p)return;const likes={...(p.likes||{})};if(likes[S.who])delete likes[S.who];else likes[S.who]=true;savePhoto({...p,likes});schedule()}
 function tile(p,i){
   const on=S.sel&&S.sel.has(p.id);
-  return `<button class="tile${on?' on':''}" data-id="${esc(p.id)}"><img src="${esc(p.url)}" alt="" loading="lazy">${p.bg?`<span class="tg">#${esc(p.bg)}</span>`:''}${S.sel?`<span class="ck">${on?'✓':''}</span>`:`<span class="no">${i+1}</span>`}${S.sel?'':likeBadge(p)}</button>`;
+  return `<button class="tile${on?' on':''}${liked(p,'bride')&&liked(p,'groom')?' both':''}" data-id="${esc(p.id)}"><img src="${esc(p.url)}" alt="" loading="lazy">${p.bg?`<span class="tg">#${esc(p.bg)}</span>`:''}${S.sel?`<span class="ck">${on?'✓':''}</span>`:`<span class="no">${i+1}</span>`}${S.sel?'':likeBadge(p)}</button>`;
 }
 function renderPhotos(){
   sorts.splice(0).forEach(s=>s.destroy());
