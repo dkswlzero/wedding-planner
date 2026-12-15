@@ -40,7 +40,7 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
   <div class="wrap">
     <div class="top">
       <h1>웨딩촬영 시안<small id="sub">사진 정리부터 착장 구성까지</small></h1>
-      <div class="who" role="group" aria-label="계정 선택"><button data-who="bride" aria-pressed="true">신부</button><button data-who="groom" aria-pressed="false">신랑</button></div>
+      <div class="who" role="group" aria-label="계정 선택"><button data-who="bride" aria-pressed="true">지영</button><button data-who="groom" aria-pressed="false">현성</button></div>
     </div>
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="photos" aria-selected="true">사진보관함</button>
@@ -95,7 +95,7 @@ main{padding-bottom:180px}
   </div>
   <div class="chips" id="pchips"></div>
   <div id="pgrid"></div>
-  <p class="hint" id="phint" hidden>♡를 누르면 지금 계정(신부·신랑)으로 좋아요가 표시돼요. 길게 누른 채 끌면 순서가 바뀌고, 탭하면 태그를 고를 수 있어요.</p>
+  <p class="hint" id="phint" hidden>♡를 누르면 지금 계정(지영·현성)으로 좋아요가 표시돼요. 길게 누른 채 끌면 순서가 바뀌고, 탭하면 태그를 고를 수 있어요.</p>
 </section>
 
 <style>
@@ -315,12 +315,12 @@ function render(){
   renderSelbar();
 }
 
-const WHO={bride:'신부',groom:'신랑'};
+const WHO={bride:'지영',groom:'현성'};
 const liked=(p,w)=>!!(p.likes&&p.likes[w]);
 function matches(p,f){if(f==='__like')return liked(p,'bride')||liked(p,'groom');if(f==='__both')return liked(p,'bride')&&liked(p,'groom');if(f==='__me')return liked(p,S.who);return f==='all'||p.bg===f||p.kind===f||(p.tags||[]).includes(f)||(f==='미분류'&&!p.bg)}
 function likeBadge(p){
   const b=liked(p,'bride'),g=liked(p,'groom'),me=liked(p,S.who);
-  const who=b&&g?'둘 다':b?'신부':g?'신랑':'';
+  const who=b&&g?'둘 다':b?WHO.bride:g?WHO.groom:'';
   return `${who?`<span class="lk">♥ ${who}</span>`:''}<span class="hb${me?' on':''}" data-like="${esc(p.id)}" role="button" aria-label="좋아요">${me?'♥':'♡'}</span>`;
 }
 function toggleLike(id){const p=P(id);if(!p)return;const likes={...(p.likes||{})};if(likes[S.who])delete likes[S.who];else likes[S.who]=true;savePhoto({...p,likes});schedule()}
