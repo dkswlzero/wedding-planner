@@ -144,6 +144,8 @@ main{padding-bottom:180px}
 .pv-look h3{margin:0;font-size:20px}
 .pv-imgs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 8px}
 .pv-imgs figure{margin:0}
+.pv-imgs .frm{display:block;aspect-ratio:3/4;overflow:hidden;border-radius:8px;background:var(--soft)}
+.pv-imgs .frm img{aspect-ratio:auto;height:100%;border-radius:0}
 .pv-imgs img,.pv-imgs .x{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:var(--soft);display:block}
 .pv-imgs figcaption{font-size:12px;color:var(--mute);margin-top:3px;font-weight:600}
 .pv-row{font-size:14px;margin:4px 0}
@@ -189,6 +191,10 @@ main{padding-bottom:180px}
 .tile.on .ck{background:#111;border-color:#fff}
 .tile.on img{opacity:.75}
 .srcs{display:grid;gap:10px}
+.adj-frame{width:min(100%,320px);aspect-ratio:3/4;margin:0 auto;border-radius:14px;overflow:hidden;background:var(--soft);touch-action:none;cursor:grab;position:relative}
+.adj-frame img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;user-select:none;-webkit-user-select:none}
+.adj-zoom{display:flex;align-items:center;gap:12px;margin:16px auto 0;width:min(100%,320px);font-size:14px;font-weight:600}
+.adj-zoom input{flex:1;accent-color:var(--ink);border:0;padding:0;height:44px}
 .src{display:grid;gap:4px;text-align:left;border:1px solid var(--line);border-radius:14px;padding:16px;min-height:72px}
 .src b{font-size:16px}.src span{font-size:13px;color:var(--mute)}
 .src:disabled{opacity:.45}
@@ -575,11 +581,15 @@ function renderPhotoSheet(){
     <button class="ghost danger" data-act="delphoto">${delArm?'한 번 더 누르면 삭제':'삭제'}</button>
   </div>`;
 }
-function closeSheet(){$('#sheet').hidden=true;cur=null;pick=null;tm=false;tmArm='';S.selTag=false;schedule()}
+function closeSheet(){$('#sheet').hidden=true;cur=null;pick=null;adj=null;tm=false;tmArm='';S.selTag=false;schedule()}
 
 /* ---------- 촬영 컨셉 ---------- */
 const lookSorts=[];
 function img(id){const p=P(id);return p?`<img src="${esc(p.url)}" alt="">`:''}
+// 클로즈업(확대·위치) — 원본은 그대로 두고 보여주는 방식만 바꿔요
+const num=(v,d,lo,hi)=>{v=+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
+function frCss(fr){const s=num(fr?.s,1,1,5),x=num(fr?.x,50,0,100),y=num(fr?.y,50,0,100);return `object-position:${x}% ${y}%;transform:scale(${s});transform-origin:${x}% ${y}%`}
+function imgF(id,fr){const p=P(id);return p?`<img src="${esc(p.url)}" alt="" style="${frCss(fr)}">`:''}
 function renderLooks(){
   lookSorts.splice(0).forEach(s=>s.destroy());
   for(const [k,id] of [['date','#iDate'],['studio','#iStudio'],['mood','#iMood']]){const el=$(id);if(document.activeElement!==el)el.value=S.info[k]||''}
@@ -587,7 +597,7 @@ function renderLooks(){
   const bgUsed=tagList();
   $('#lookList').innerHTML=ls.length?ls.map((l,i)=>`<article class="look" data-look="${esc(l.id)}">
     <div class="lh"><span class="num">${i+1}</span><input data-f="title" value="${esc(l.title)}" aria-label="착장 이름"><button class="icon handle" aria-label="순서 이동">☰</button><button class="icon" data-act="dellook" aria-label="착장 삭제">${l._arm?'<span class="danger" style="font-size:13px;font-weight:700">삭제?</span>':'✕'}</button></div>
-    <div class="slots">${[['신부',SLOTS.slice(0,2)],['신랑',SLOTS.slice(2)]].map(([who,ss])=>`<div class="pair"><h4>${who}</h4>${ss.map(([f,lab])=>`<button class="slot" data-slot="${f}"><span class="ph${P(l[f])?' on':''}">${img(l[f])||'+'}</span><span>${lab.split(' ')[1]}</span></button>`).join('')}</div>`).join('')}</div>
+    <div class="slots">${[['신부',SLOTS.slice(0,2)],['신랑',SLOTS.slice(2)]].map(([who,ss])=>`<div class="pair"><h4>${who}</h4>${ss.map(([f,lab])=>`<button class="slot" data-slot="${f}"><span class="ph${P(l[f])?' on':''}">${imgF(l[f],l.fr?.[f])||'+'}</span><span>${lab.split(' ')[1]}</span></button>`).join('')}</div>`).join('')}</div>
     <div class="lab">배경 <em>여러 개 고를 수 있어요</em></div>
     <div class="wrapchips">${bgUsed.map(t=>`<button class="chip acc" data-lbg="${esc(t)}" aria-pressed="${(l.bg||[]).includes(t)}">#${esc(t)}</button>`).join('')}</div>
     <div class="lab">꼭 찍을 컷 <em>${(l.shots||[]).filter(P).length}장</em></div>
@@ -629,7 +639,7 @@ function renderPicker(){
       <button class="src" data-act="src-album"><b>앨범에서 올리기</b><span>휴대폰 사진을 바로 넣어요. 사진 정리에는 추가되지 않아요.</span></button>
       <button class="src" data-act="src-lib"${all.length?'':' disabled'}><b>사진 정리에서 고르기</b><span>${all.length?`정리해 둔 사진 ${all.length}장 중에서 골라요.`:'사진 정리에 사진이 아직 없어요.'}</span></button>
     </div>
-    <div class="acts">${!pick.multi&&pick.sel.size?'<button class="ghost" data-act="clearpick">비우기</button>':''}${pick.multi&&pick.sel.size?'<button class="ghost" data-act="clearshots">모두 빼기</button>':''}</div>`;
+    <div class="acts">${!pick.multi&&pick.sel.size?'<button class="ghost" data-act="adjust">클로즈업 조정</button><button class="ghost" data-act="clearpick">비우기</button>':''}${pick.multi&&pick.sel.size?'<button class="ghost" data-act="clearshots">모두 빼기</button>':''}</div>`;
     return;
   }
   const tags=[...new Set(all.flatMap(p=>[p.bg,p.kind]).filter(Boolean))];
@@ -642,6 +652,40 @@ function renderPicker(){
   <div class="acts">${!pick.multi&&pick.sel.size?'<button class="ghost" data-act="clearpick">비우기</button>':''}${pick.multi?`<button class="primary" data-act="donepick">${pick.sel.size}장 선택 완료</button>`:''}</div>`;
 }
 
+/* ---------- 클로즈업 조정 ---------- */
+let adj=null;
+function openAdjust(lookId,field){
+  const l=S.looks.get(lookId);if(!l||!P(l[field]))return closeSheet();
+  const fr=l.fr?.[field]||{};pick=null;
+  adj={lookId,field,s:num(fr.s,1,1,5),x:num(fr.x,50,0,100),y:num(fr.y,50,0,100)};
+  const lab=(SLOTS.find(x=>x[0]===field)||[])[1]||'';
+  $('#panel').innerHTML=`<div class="grab"></div>
+  <div class="ph-top"><h3>${esc(lab)} 클로즈업 조정</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
+  <p class="hint" style="margin:0 0 12px">두 손가락으로 벌려 확대하고, 끌어서 위치를 맞춰요.</p>
+  <div class="adj-frame" id="adjF"><img src="${esc(P(l[field]).url)}" alt="" draggable="false"></div>
+  <label class="adj-zoom"><span>확대</span><input type="range" id="adjS" min="1" max="5" step="0.01"></label>
+  <div class="acts"><button class="ghost" data-act="adj-reset">원래대로</button><button class="primary" data-act="adj-done">완료</button></div>`;
+  $('#sheet').hidden=false;paintAdj();
+  const F=$('#adjF'),pts=new Map();let base=null;
+  F.addEventListener('pointerdown',e=>{F.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});base=null;e.preventDefault()});
+  F.addEventListener('pointermove',e=>{
+    if(!pts.has(e.pointerId)||!adj)return;const prev=pts.get(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const r=F.getBoundingClientRect();
+    if(pts.size===1){
+      const k=150/adj.s;adj.x=num(adj.x-(e.clientX-prev.x)/r.width*k,50,0,100);adj.y=num(adj.y-(e.clientY-prev.y)/r.height*k,50,0,100);
+    }else{
+      const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(!base)base={d,s:adj.s};else adj.s=num(base.s*d/base.d,1,1,5);
+    }
+    paintAdj();
+  });
+  const up=e=>{pts.delete(e.pointerId);base=null};
+  F.addEventListener('pointerup',up);F.addEventListener('pointercancel',up);
+  F.addEventListener('wheel',e=>{e.preventDefault();adj.s=num(adj.s*(e.deltaY<0?1.08:1/1.08),1,1,5);paintAdj()},{passive:false});
+  $('#adjS').addEventListener('input',e=>{adj.s=num(e.target.value,1,1,5);paintAdj()});
+}
+function paintAdj(){const i=document.querySelector('#adjF img');if(!i||!adj)return;i.style.cssText=frCss(adj);const r=$('#adjS');if(r&&document.activeElement!==r)r.value=adj.s}
+
 /* ---------- 시안 보기 ---------- */
 function renderPreview(){
   const ls=looks(),i=S.info;
@@ -649,7 +693,7 @@ function renderPreview(){
   $('#pv').innerHTML=`<div class="pv-head"><h2>웨딩촬영 시안</h2><div class="pv-meta">${meta.map(([k,v])=>`<span><b>${k}</b>${esc(v)}</span>`).join('')||'<span class="count">촬영 컨셉 탭에서 정보를 채워주세요</span>'}</div></div>
   ${ls.map((l,n)=>`<div class="pv-look"><span class="n">${n+1}</span><div>
     <h3>${esc(l.title||'착장')}</h3>
-    <div class="pv-imgs">${SLOTS.map(([f,lab])=>`<figure>${P(l[f])?`<img src="${esc(P(l[f]).url)}" alt="">`:'<span class="x"></span>'}<figcaption>${lab}</figcaption></figure>`).join('')}</div>
+    <div class="pv-imgs">${SLOTS.map(([f,lab])=>`<figure>${P(l[f])?`<span class="frm">${imgF(l[f],l.fr?.[f])}</span>`:'<span class="x"></span>'}<figcaption>${lab}</figcaption></figure>`).join('')}</div>
     ${(l.bg||[]).length?`<p class="pv-row"><b>배경</b>${l.bg.map(t=>'#'+esc(t)).join(' ')}</p>`:''}
     ${l.memo?`<p class="pv-row"><b>메모</b>${esc(l.memo)}</p>`:''}
     ${(l.shots||[]).filter(P).length?`<p class="pv-row"><b>꼭 찍을 컷</b>${l.shots.filter(P).length}장</p><div class="pv-shots">${l.shots.filter(P).map(id=>`<img src="${esc(P(id).url)}" alt="">`).join('')}</div>`:''}
@@ -679,7 +723,7 @@ $('#file2').addEventListener('change',async e=>{
   if(!ids.length)return;
   const l=S.looks.get(pk.lookId);if(!l)return;
   if(pk.multi){const cur=S.looks.get(pk.lookId);saveLook({...cur,shots:[...new Set([...(cur.shots||[]),...ids])]});if(pick===pk)closeSheet();toast(ids.length+'장 넣었어요')}
-  else{const old=l[pk.field];saveLook({...l,[pk.field]:ids[0]});dropIfOrphan(old);if(pick===pk)closeSheet();else schedule();toast(slot[1]+' 넣었어요')}
+  else{const old=l[pk.field];const fr={...(l.fr||{})};delete fr[pk.field];saveLook({...l,[pk.field]:ids[0],fr});dropIfOrphan(old);if(pick===pk)openAdjust(l.id,pk.field);else schedule()}
 });
 $('#groupBtn').addEventListener('click',()=>{S.grouped=!S.grouped;render()});
 $('#selBtn').addEventListener('click',()=>{S.sel=S.sel?null:new Set();selArm=false;render()});
@@ -773,13 +817,19 @@ $('#panel').addEventListener('click',e=>{
     if(d){const t=d.dataset.tmdel;if(tmArm===t)deleteTag(t);else{tmArm=t;renderTM()}}
     return;
   }
+  if(adj){
+    if(e.target.closest('[data-act=adj-reset]')){adj={...adj,s:1,x:50,y:50};paintAdj();return}
+    if(e.target.closest('[data-act=adj-done]')){const l=S.looks.get(adj.lookId);if(l)saveLook({...l,fr:{...(l.fr||{}),[adj.field]:{s:+adj.s.toFixed(3),x:+adj.x.toFixed(2),y:+adj.y.toFixed(2)}}});closeSheet();return}
+    return;
+  }
   if(pick){
+    if(e.target.closest('[data-act=adjust]'))return openAdjust(pick.lookId,pick.field);
     const f=e.target.closest('[data-pf]');if(f){pick.filter=f.dataset.pf;return renderPicker()}
     const t=e.target.closest('[data-pick]');
     const l=S.looks.get(pick.lookId);
     if(t){const id=t.dataset.pick;
       if(pick.multi){pick.sel.has(id)?pick.sel.delete(id):pick.sel.add(id);return renderPicker()}
-      const old=l[pick.field];saveLook({...l,[pick.field]:id});dropIfOrphan(old);return closeSheet()}
+      const old=l[pick.field];const fr={...(l.fr||{})};delete fr[pick.field];saveLook({...l,[pick.field]:id,fr});dropIfOrphan(old);return openAdjust(l.id,pick.field)}
     if(e.target.closest('[data-act=src-album]')){const f=$('#file2');f.multiple=pick.multi;f.click();return}
     if(e.target.closest('[data-act=src-lib]')){pick.mode='grid';return renderPicker()}
     if(e.target.closest('[data-act=back]')){pick.mode='choose';return renderPicker()}
