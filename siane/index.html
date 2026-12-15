@@ -28,7 +28,10 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 h1{font-size:24px;line-height:1.1;margin:0;font-weight:750;letter-spacing:-.02em}
 h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-spacing:0;margin-top:4px}
 .tabs{display:flex;gap:4px;padding:12px 0}
-.tabs button{flex:1;min-height:44px;border-radius:12px;font-weight:600;color:var(--mute);font-size:15px}
+.tabs button{flex:1;min-height:44px;border-radius:12px;font-weight:600;color:var(--mute);font-size:14px;padding:0 4px;white-space:nowrap}
+.who{display:flex;background:var(--soft);border-radius:999px;padding:3px;gap:2px;flex:none}
+.who button{min-height:38px;min-width:52px;padding:0 12px;border-radius:999px;font-weight:700;font-size:14px;color:var(--mute)}
+.who button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .add{min-height:44px;padding:0 18px;border-radius:999px;background:var(--acc);color:var(--onacc);font-weight:700;font-size:15px;white-space:nowrap}
 .note{font-size:13px;color:var(--mute);padding:8px 0 0}
@@ -37,11 +40,12 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
   <div class="wrap">
     <div class="top">
       <h1>웨딩촬영 시안<small id="sub">사진 정리부터 착장 구성까지</small></h1>
-      <button class="add" id="addBtn">+ 사진</button>
+      <div class="who" role="group" aria-label="계정 선택"><button data-who="bride" aria-pressed="true">신부</button><button data-who="groom" aria-pressed="false">신랑</button></div>
     </div>
     <div class="tabs" role="tablist">
-      <button role="tab" data-tab="photos" aria-selected="true">사진 정리</button>
+      <button role="tab" data-tab="photos" aria-selected="true">사진보관함</button>
       <button role="tab" data-tab="looks" aria-selected="false">촬영 컨셉</button>
+      <button role="tab" data-tab="checks" aria-selected="false">준비물</button>
       <button role="tab" data-tab="preview" aria-selected="false">시안 보기</button>
     </div>
   </div>
@@ -83,14 +87,15 @@ main{padding-bottom:180px}
 <main class="wrap">
 <section id="photos">
   <div class="bar">
+    <button class="add" id="addBtn">+ 사진</button>
     <span class="count" id="pcount">0장</span>
     <span class="sp"></span>
     <button class="ghost" id="tagEdit">태그 편집</button><button class="ghost" id="selBtn" aria-pressed="false">선택</button>
-    <button class="ghost" id="groupBtn" aria-pressed="false">배경별 묶기</button>
+    <button class="ghost" id="groupBtn" aria-pressed="true">카테고리별 묶기</button>
   </div>
   <div class="chips" id="pchips"></div>
   <div id="pgrid"></div>
-  <p class="hint" id="phint" hidden>길게 누른 채 끌면 순서가 바뀌어요. 탭하면 태그를 고르고, ‘선택’으로 여러 장에 한 번에 태그를 달 수 있어요.</p>
+  <p class="hint" id="phint" hidden>♡를 누르면 지금 계정(신부·신랑)으로 좋아요가 표시돼요. 길게 누른 채 끌면 순서가 바뀌고, 탭하면 태그를 고를 수 있어요.</p>
 </section>
 
 <style>
@@ -158,6 +163,7 @@ main{padding-bottom:180px}
 .pv-shots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:8px}
 .pv-shots img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}
 .pv-acts{display:flex;gap:8px;margin:18px 0}
+.likes{display:flex;align-items:center;gap:10px;margin-top:10px}
 .pv-seg{display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:12px;margin:16px 0 4px}
 .pv-seg button{flex:1;min-height:40px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mute)}
 .pv-seg button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
@@ -167,6 +173,31 @@ main{padding-bottom:180px}
 .pv-acts .primary{flex:1 1 140px}
 .primary.sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 </style>
+<style>
+.ck-sec{border:1px solid var(--line);border-radius:18px;padding:14px 14px 10px;margin-top:12px}
+.ck-sec h2{margin:0 0 6px;font-size:18px;display:flex;align-items:baseline;gap:8px}
+.ck-sec h2 span{font-size:13px;color:var(--mute);font-weight:500}
+.ck-bar{height:4px;border-radius:9px;background:var(--soft);margin:0 0 6px;overflow:hidden}
+.ck-bar i{display:block;height:100%;background:var(--ink)}
+.ck-row{display:flex;align-items:center;gap:6px;min-height:46px;border-bottom:1px solid var(--line)}
+.ck-row:last-of-type{border-bottom:0}
+.ck-box{flex:none;width:44px;height:44px;display:grid;place-items:center}
+.ck-box span{width:24px;height:24px;border-radius:7px;border:2px solid var(--ink);display:grid;place-items:center;font-size:14px;font-weight:800}
+.ck-row.done .ck-box span{background:var(--ink);color:var(--bg)}
+.ck-row .tx{flex:1;font-size:16px}
+.ck-row.done .tx{text-decoration:line-through;color:var(--mute)}
+.ck-row .wh{font-size:11px;color:var(--mute);flex:none}
+.ck-add{display:flex;gap:6px;margin-top:8px}.ck-add input{flex:1}
+.ck-sug{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ck-sug .chip{min-height:32px;font-size:13px;color:var(--mute)}
+.ck-top{display:flex;align-items:center;gap:8px;padding:14px 0 0}
+.ck-top b{font-size:15px}.ck-top .sp{flex:1}
+</style>
+<section id="checks" hidden>
+  <div class="ck-top"><b id="ckSum">준비물</b><span class="sp"></span><button class="ghost" id="ckHide" aria-pressed="false">완료 숨기기</button></div>
+  <div id="ckList"></div>
+</section>
+
 <section id="preview" hidden>
   <div id="pv"></div>
 </section>
@@ -201,6 +232,10 @@ main{padding-bottom:180px}
 .tile .ck{position:absolute;left:6px;top:6px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800}
 .tile.on .ck{background:#111;border-color:#fff}
 .tile.on img{opacity:.75}
+.tile .hb{position:absolute;right:4px;bottom:4px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;color:#fff;background:rgba(0,0,0,.35);backdrop-filter:blur(4px)}
+.tile .hb.on{background:#fff;color:#111}
+.tile .lk{position:absolute;left:6px;top:6px;font-size:11px;font-weight:700;color:#111;background:#fff;padding:2px 7px;border-radius:999px}
+.tile .tg{max-width:calc(100% - 50px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile.off img{opacity:.3;filter:grayscale(1)}
 .tile.chosen .ck{background:#111;border-color:#fff}
 .srcs{display:grid;gap:10px}
@@ -243,7 +278,7 @@ const SLOTS=[['bHair','신부 헤어','신부헤어'],['dress','신부 드레스
 const SLOT_PH={"bHair": "예: 긴머리 웨이브 펌", "dress": "예: 기본드레스", "gHair": "예: 내린머리", "groom": "예: 블랙 턱시도"};
 const PRESET=['기본드레스','실크머메이드','포니테일','유색드레스','가운샷','블랙드레스'];
 
-const S={photos:new Map(),looks:new Map(),info:{date:'',studio:'',mood:''},tags:null,sel:null,tab:'photos',filter:'all',grouped:false};
+const S={photos:new Map(),looks:new Map(),checks:new Map(),info:{date:'',studio:'',mood:''},tags:null,sel:null,tab:'photos',filter:'all',grouped:true,who:'bride'};
 let db=null,assets=null,dragging=false,pending=false,selArm=false;
 const sorts=[];
 
@@ -264,24 +299,34 @@ function saveInfo(){if(db)db.doc('meta/info').set(S.info).catch(()=>{})}
 /* ---------- 렌더 ---------- */
 function schedule(){
   const a=document.activeElement;
-  if(dragging||(a&&a.closest&&a.closest('#looks')&&/INPUT|TEXTAREA/.test(a.tagName))){pending=true;return}
+  if(dragging||(a&&a.closest&&a.closest('#looks,#checks')&&/INPUT|TEXTAREA/.test(a.tagName))){pending=true;return}
   cancelAnimationFrame(schedule.f);schedule.f=requestAnimationFrame(render);
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending){pending=false;schedule()}},50));
 
 function render(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
-  ['photos','looks','preview'].forEach(k=>$('#'+k).hidden=S.tab!==k);
+  ['photos','looks','checks','preview'].forEach(k=>$('#'+k).hidden=S.tab!==k);
+  document.querySelectorAll('[data-who]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.who===S.who));
+  if(S.tab==='checks')renderChecks();
   if(S.tab==='photos')renderPhotos();
   if(S.tab==='looks')renderLooks();
   if(S.tab==='preview')renderPreview();
   renderSelbar();
 }
 
-function matches(p,f){return f==='all'||p.bg===f||p.kind===f||(p.tags||[]).includes(f)||(f==='미분류'&&!p.bg)}
+const WHO={bride:'신부',groom:'신랑'};
+const liked=(p,w)=>!!(p.likes&&p.likes[w]);
+function matches(p,f){if(f==='__like')return liked(p,'bride')||liked(p,'groom');if(f==='__both')return liked(p,'bride')&&liked(p,'groom');if(f==='__me')return liked(p,S.who);return f==='all'||p.bg===f||p.kind===f||(p.tags||[]).includes(f)||(f==='미분류'&&!p.bg)}
+function likeBadge(p){
+  const b=liked(p,'bride'),g=liked(p,'groom'),me=liked(p,S.who);
+  const who=b&&g?'둘 다':b?'신부':g?'신랑':'';
+  return `${who?`<span class="lk">♥ ${who}</span>`:''}<span class="hb${me?' on':''}" data-like="${esc(p.id)}" role="button" aria-label="좋아요">${me?'♥':'♡'}</span>`;
+}
+function toggleLike(id){const p=P(id);if(!p)return;const likes={...(p.likes||{})};if(likes[S.who])delete likes[S.who];else likes[S.who]=true;savePhoto({...p,likes});schedule()}
 function tile(p,i){
   const on=S.sel&&S.sel.has(p.id);
-  return `<button class="tile${on?' on':''}" data-id="${esc(p.id)}"><img src="${esc(p.url)}" alt="" loading="lazy">${p.bg?`<span class="tg">#${esc(p.bg)}</span>`:''}${S.sel?`<span class="ck">${on?'✓':''}</span>`:`<span class="no">${i+1}</span>`}</button>`;
+  return `<button class="tile${on?' on':''}" data-id="${esc(p.id)}"><img src="${esc(p.url)}" alt="" loading="lazy">${p.bg?`<span class="tg">#${esc(p.bg)}</span>`:''}${S.sel?`<span class="ck">${on?'✓':''}</span>`:`<span class="no">${i+1}</span>`}${S.sel?'':likeBadge(p)}</button>`;
 }
 function renderPhotos(){
   sorts.splice(0).forEach(s=>s.destroy());
@@ -296,9 +341,12 @@ function renderPhotos(){
   const nob=all.filter(p=>!p.bg).length;
   const kinds=KINDS.filter(k=>cnt[k]);
   const rest=Object.keys(cnt).filter(t=>!bgs.includes(t)&&!kinds.includes(t)).sort((a,b)=>cnt[b]-cnt[a]).slice(0,20);
-  if(S.filter!=='all'&&!cnt[S.filter]&&S.filter!=='미분류')S.filter='all';
+  if(S.filter!=='all'&&!S.filter.startsWith('__')&&!cnt[S.filter]&&S.filter!=='미분류')S.filter='all';
   const chip=(t,n,cls='')=>`<button class="chip ${cls}" data-f="${esc(t)}" aria-pressed="${S.filter===t}">${t==='all'?'전체':'#'+esc(t)}${n!=null?`<b>${n}</b>`:''}</button>`;
-  $('#pchips').innerHTML=all.length?[chip('all',all.length),...bgs.map(t=>chip(t,all.filter(p=>p.bg===t).length,'acc')),...(nob&&bgs.length?[chip('미분류',nob)]:[]),...kinds.map(t=>chip(t,cnt[t])),...rest.map(t=>chip(t,cnt[t]))].join(''):'';
+  const nL=all.filter(p=>matches(p,'__like')).length,nB=all.filter(p=>matches(p,'__both')).length,nM=all.filter(p=>matches(p,'__me')).length;
+  if(S.filter.startsWith('__')&&!all.some(p=>matches(p,S.filter)))S.filter='all';
+  const lchip=(f,lab,n)=>n?`<button class="chip" data-f="${f}" aria-pressed="${S.filter===f}">${lab}<b>${n}</b></button>`:'';
+  $('#pchips').innerHTML=all.length?[chip('all',all.length),lchip('__me','♥ 내 좋아요',nM),lchip('__like','♥ 좋아요',nL),lchip('__both','♥ 둘 다',nB),...bgs.map(t=>chip(t,all.filter(p=>p.bg===t).length,'acc')),...(nob&&bgs.length?[chip('미분류',nob)]:[]),...kinds.map(t=>chip(t,cnt[t])),...rest.map(t=>chip(t,cnt[t]))].join(''):'';
   const g=$('#pgrid');
   if(!all.length){
     g.innerHTML=`<div class="empty"><h2>참고 사진을 올려주세요</h2><p>캡처해 둔 사진을 한꺼번에 골라도 돼요.<br>올린 뒤 #정원 #커튼 같은 배경 태그를 직접 골라 묶어요.</p><button class="add" data-act="upload">사진 고르기</button></div>`;
@@ -580,6 +628,7 @@ function renderPhotoSheet(){
   $('#panel').innerHTML=`<div class="grab"></div>
   <div class="ph-top"><h3>사진 정보</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
   <img class="big" src="${esc(p.url)}" alt="">
+  <div class="likes"><button class="chip" data-act="plike" aria-pressed="${liked(p,S.who)}">${liked(p,S.who)?'♥':'♡'} ${WHO[S.who]} 좋아요</button><span class="count">${['bride','groom'].filter(w=>liked(p,w)).map(w=>WHO[w]).join(' · ')||'아직 좋아요가 없어요'}</span></div>
   <div class="lab">배경 <em>그룹 기준</em></div>
   <div class="wrapchips">${bgSet.map(t=>`<button class="chip acc" data-bg="${esc(t)}" aria-pressed="${p.bg===t}">#${esc(t)}</button>`).join('')}</div>
   <form class="tagin" id="bgForm"><input id="bgIn" placeholder="새 배경 태그 (예: 한옥)" enterkeyhint="done"><button class="ghost">추가</button></form>
@@ -876,6 +925,32 @@ function renderDeckEdit(){
   <div class="acts"><button class="primary" data-act="close">완료</button></div>`;
 }
 
+/* ---------- 준비물 체크리스트 ---------- */
+const CK_SEC=[['groom','신랑 준비물',['흰 셔츠·여분 셔츠','검정 양말','구두','면도기','왁스·스프레이','속옷 상의(흰색)']],
+  ['bride','신부 준비물',['누드톤 속옷·누브라','실핀·머리끈','렌즈·렌즈통','립·수정 화장품','편한 신발·슬리퍼','물·빨대']],
+  ['props','소품',['부케','반지','베일','레터링 보드','풍선','웨딩 슈즈']],
+  ['etc','기타',['보조배터리','현금·카드','간식','촬영 일정표','우산']]];
+const checks=()=>[...S.checks.values()].sort((a,b)=>(a.done-b.done)||(a.order-b.order));
+function saveCheck(c){S.checks.set(c.id,c);if(db)db.doc('checks/'+c.id).set(c).catch(()=>toast('저장에 실패했어요'))}
+function delCheck(id){S.checks.delete(id);if(db)db.doc('checks/'+id).delete().catch(()=>{})}
+function addCheck(sec,text){text=String(text||'').trim().slice(0,60);if(!text)return;const o=Math.max(0,...[...S.checks.values()].map(c=>c.order||0))+1;saveCheck({id:uid(),sec,text,done:false,order:o,by:S.who});renderChecks()}
+function renderChecks(){
+  const all=checks(),done=all.filter(c=>c.done).length;
+  $('#ckSum').textContent=all.length?`준비물 ${done}/${all.length} 챙겼어요`:'준비물';
+  $('#ckHide').setAttribute('aria-pressed',!!S.ckHide);
+  const a=document.activeElement,keep=a&&a.dataset&&a.dataset.ckin;
+  $('#ckList').innerHTML=CK_SEC.map(([k,lab,sug])=>{
+    const its=all.filter(c=>c.sec===k),d=its.filter(c=>c.done).length,show=S.ckHide?its.filter(c=>!c.done):its;
+    const have=new Set(its.map(c=>c.text));
+    return `<div class="ck-sec" data-sec="${k}"><h2>${lab}<span>${d}/${its.length}</span></h2>
+    <div class="ck-bar"><i style="width:${its.length?Math.round(d/its.length*100):0}%"></i></div>
+    ${show.map(c=>`<div class="ck-row${c.done?' done':''}" data-ck="${esc(c.id)}"><button class="ck-box" data-act="cktog" aria-label="챙김 표시"><span>${c.done?'✓':''}</span></button><span class="tx">${esc(c.text)}</span>${c.by&&WHO[c.by]?`<span class="wh">${WHO[c.by]}</span>`:''}<button class="icon" data-act="ckdel" aria-label="삭제">✕</button></div>`).join('')}
+    <form class="ck-add" data-sec="${k}"><input data-ckin="${k}" placeholder="+ ${lab.replace(' 준비물','')} 항목 추가" enterkeyhint="done"><button class="ghost">추가</button></form>
+    ${sug.filter(t=>!have.has(t)).length?`<div class="ck-sug">${sug.filter(t=>!have.has(t)).map(t=>`<button class="chip" data-sug="${esc(t)}">+ ${esc(t)}</button>`).join('')}</div>`:''}
+    </div>`}).join('');
+  if(keep){const i=document.querySelector(`[data-ckin="${keep}"]`);i&&i.focus()}
+}
+
 /* ---------- 시안 보기 ---------- */
 function renderPreview(){
   const ls=looks(),i=S.info;
@@ -922,7 +997,8 @@ $('#file2').addEventListener('change',async e=>{
   if(pk.multi){const cur=S.looks.get(pk.lookId);saveLook({...cur,shots:[...new Set([...(cur.shots||[]),...ids])]});if(pick===pk)closeSheet();toast(ids.length+'장 넣었어요')}
   else{const old=l[pk.field];const fr={...(l.fr||{})};delete fr[pk.field];saveLook({...l,[pk.field]:ids[0],fr});dropIfOrphan(old);if(pick===pk)openAdjust(l.id,pk.field);else schedule()}
 });
-$('#groupBtn').addEventListener('click',()=>{S.grouped=!S.grouped;render()});
+$('#groupBtn').addEventListener('click',()=>{S.grouped=!S.grouped;try{localStorage.setItem('wgrp',S.grouped?'1':'0')}catch{}render()});
+document.querySelectorAll('[data-who]').forEach(b=>b.addEventListener('click',()=>{S.who=b.dataset.who;try{localStorage.setItem('wwho',S.who)}catch{}render();toast(WHO[S.who]+' 계정으로 바꿨어요')}));
 $('#selBtn').addEventListener('click',()=>{S.sel=S.sel?null:new Set();selArm=false;render()});
 $('#tagEdit').addEventListener('click',openTM);
 $('#selbar').addEventListener('click',e=>{
@@ -971,6 +1047,7 @@ function deleteTag(t){
 $('#pchips').addEventListener('click',e=>{const c=e.target.closest('[data-f]');if(c){S.filter=c.dataset.f;render()}});
 $('#pgrid').addEventListener('click',e=>{
   if(e.target.closest('[data-act=upload]'))return $('#file').click();
+  const hb=e.target.closest('[data-like]');if(hb&&!S.sel){e.stopPropagation();return toggleLike(hb.dataset.like)}
   const t=e.target.closest('.tile');if(!t||dragging)return;
   if(S.sel){const id=t.dataset.id;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);selArm=false;return render()}
   openPhoto(t.dataset.id);
@@ -1004,6 +1081,14 @@ $('#looks').addEventListener('change',e=>{
   const l=S.looks.get(card.dataset.look);if(l){const {_arm,...c}=l;saveLook({...c,[f]:e.target.value})}
 });
 
+$('#ckHide').addEventListener('click',()=>{S.ckHide=!S.ckHide;renderChecks()});
+$('#ckList').addEventListener('submit',e=>{e.preventDefault();const f=e.target.closest('form');const i=f.querySelector('input');addCheck(f.dataset.sec,i.value);const n=document.querySelector(`[data-ckin="${f.dataset.sec}"]`);if(n){n.value='';n.focus()}});
+$('#ckList').addEventListener('click',e=>{
+  const sg=e.target.closest('[data-sug]');if(sg){addCheck(sg.closest('.ck-sec').dataset.sec,sg.dataset.sug);return}
+  const row=e.target.closest('[data-ck]');if(!row)return;const c=S.checks.get(row.dataset.ck);if(!c)return;
+  if(e.target.closest('[data-act=cktog]')){saveCheck({...c,done:!c.done});renderChecks()}
+  else if(e.target.closest('[data-act=ckdel]')){delCheck(c.id);renderChecks()}
+});
 $('#pv').addEventListener('click',async e=>{
   const sg=e.target.closest('[data-pv]');if(sg){S.pv=sg.dataset.pv;try{localStorage.setItem('wpv',S.pv)}catch{}renderPreview();return}
   if(e.target.closest('[data-act=pdf]'))return deckPdf();
@@ -1058,6 +1143,7 @@ $('#panel').addEventListener('click',e=>{
   const bg=e.target.closest('[data-bg]');if(bg){savePhoto({...p,bg:p.bg===bg.dataset.bg?'':bg.dataset.bg});renderPhotoSheet();return}
   const k=e.target.closest('[data-kind]');if(k){savePhoto({...p,kind:p.kind===k.dataset.kind?'':k.dataset.kind});renderPhotoSheet();return}
   const u=e.target.closest('[data-untag]');if(u){savePhoto({...p,tags:(p.tags||[]).filter(t=>t!==u.dataset.untag)});renderPhotoSheet();return}
+  if(e.target.closest('[data-act=plike]')){toggleLike(p.id);return renderPhotoSheet()}
   if(e.target.closest('[data-act=uncrop]')&&p.orig){const {orig,cropped,...r}=p;savePhoto({...r,url:orig.url,assetId:orig.assetId,cropChecked:true});renderPhotoSheet();schedule();return}
   if(e.target.closest('[data-act=delphoto]')){
     if(!delArm){delArm=true;renderPhotoSheet();return}
@@ -1082,7 +1168,7 @@ $('#panel').addEventListener('change',e=>{if(e.target.dataset.tm!=null)return re
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='shotCap'){e.preventDefault();closeSheet()}});
 
 /* ---------- 시작 ---------- */
-try{const t=localStorage.getItem('wtab');if(t)S.tab=t;S.pv=localStorage.getItem('wpv')||'sum'}catch{}
+try{const t=localStorage.getItem('wtab');if(t)S.tab=t;S.who=localStorage.getItem('wwho')==='groom'?'groom':'bride';S.grouped=localStorage.getItem('wgrp')!=='0';S.pv=localStorage.getItem('wpv')||'sum'}catch{}
 render();
 (async()=>{
   let d=null,a=null,dl=null;
@@ -1092,6 +1178,7 @@ render();
   const timer=setTimeout(()=>toast('불러오는 데 시간이 걸리고 있어요'),10000);
   db.collection('photos').onSnapshot(snap=>{clearTimeout(timer);
     S.photos=new Map(snap.docs.map(x=>{const v={...x.data()};v.id=v.id||x.id;if(v.kind==='신랑의상')v.kind='신랑예복';return [v.id,v]}));schedule()},()=>toast('사진을 불러오지 못했어요'));
+  db.collection('checks').onSnapshot(snap=>{S.checks=new Map(snap.docs.map(x=>{const v={...x.data()};v.id=v.id||x.id;return [v.id,v]}));schedule()},()=>{});
   db.collection('looks').onSnapshot(snap=>{
     const arm=new Set([...S.looks.values()].filter(l=>l._arm).map(l=>l.id));
     S.looks=new Map(snap.docs.map(x=>{const v={...x.data()};v.id=v.id||x.id;if(arm.has(v.id))v._arm=true;return [v.id,v]}));schedule()},()=>{});
