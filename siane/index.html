@@ -170,6 +170,8 @@ main{padding-bottom:180px}
 .sech{margin:22px 0 0;font-size:20px}.sech em{display:block;font-style:normal;font-size:13px;color:var(--mute);font-weight:500;margin-top:2px}
 .look h3.pt{margin:0 0 4px;font-size:18px}.look h3.pt em{font-style:normal;font-size:13px;color:var(--mute);font-weight:500}
 .shots .cut.bad{outline:3px solid var(--ink);outline-offset:-3px}
+.hvprev{width:min(60%,220px);aspect-ratio:3/4;margin:0 auto 14px;border-radius:12px;overflow:hidden;background:var(--soft)}
+.hvprev img{width:100%;height:100%;object-fit:cover;display:block}
 .hvrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .mustg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:10px}
 #cpanel .tile .tg{max-width:calc(100% - 12px)}
@@ -658,14 +660,14 @@ function renderPhotoSheet(){
     <button class="ghost danger" data-act="delphoto">${delArm?'한 번 더 누르면 삭제':'삭제'}</button>
   </div>`;
 }
-function closeSheet(){if(ied)iedFlush();gp=null;dEd=false;if(shotEd){const i=$('#shotCap');if(i)saveShotCap(i.value)}$('#sheet').hidden=true;cur=null;pick=null;adj=null;shotEd=null;tm=false;tmArm='';S.selTag=false;schedule()}
+function closeSheet(){if(ied)iedFlush();gp=null;hvAct=null;dEd=false;if(shotEd){const i=$('#shotCap');if(i)saveShotCap(i.value)}$('#sheet').hidden=true;cur=null;pick=null;adj=null;shotEd=null;tm=false;tmArm='';S.selTag=false;schedule()}
 
 /* ---------- 촬영 컨셉 ---------- */
 const lookSorts=[];
 function img(id){const p=P(id);return p?`<img src="${esc(p.url)}" alt="">`:''}
 // 클로즈업(확대·위치) — 원본은 그대로 두고 보여주는 방식만 바꿔요
 const num=(v,d,lo,hi)=>{v=+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
-function frCss(fr){const s=num(fr?.s,1,1,5),x=num(fr?.x,50,0,100),y=num(fr?.y,50,0,100);return `object-position:${x}% ${y}%;transform:scale(${s});transform-origin:${x}% ${y}%`}
+function frCss(fr){const s=num(fr?.s,1,.5,5),x=num(fr?.x,50,0,100),y=num(fr?.y,50,0,100);return `object-position:${x}% ${y}%;transform:scale(${s});transform-origin:${x}% ${y}%`}
 function imgF(id,fr){const p=P(id);return p?`<img src="${esc(p.url)}" alt="" style="${frCss(fr)}">`:''}
 function renderLooks(){
   renderPlanPanel();if((S.cs||'looks')!=='looks')return;
@@ -757,8 +759,8 @@ function renderPlanPanel(){
   }else if(cs==='hv'){
     cp.innerHTML=`<p class="hint">드레스마다 어울리는 헤어를 2개씩 정해요. 시안에는 한 장에 4벌씩 나와요.</p>
     ${p.hv.map((h,i)=>`<div class="look hv" data-hv="${i}"><div class="lh"><span class="num">${i+1}</span><input data-pk="hv.${i}.dressTxt" value="${esc(h.dressTxt||'')}" placeholder="드레스 이름 (예: 슬림드레스)"><button class="icon" data-hvdel="${i}" aria-label="삭제">${h._arm?'<b style="font-size:13px">삭제?</b>':'✕'}</button></div>
-      <div class="hvrow"><div class="slotw"><button class="slot" data-hvs="${i}:dress"><span class="ph${P(h.dress)?' on':''}">${img(h.dress)||'+'}</span><span>드레스</span></button></div>
-      ${[0,1].map(j=>`<div class="slotw"><button class="slot" data-hvs="${i}:${j}"><span class="ph${P(h.hairs?.[j])?' on':''}">${img(h.hairs?.[j])||'+'}</span><span>헤어 ${j+1}</span></button></div>`).join('')}</div>
+      <div class="hvrow"><div class="slotw"><button class="slot" data-hvs="${i}:dress"><span class="ph${P(h.dress)?' on':''}">${imgF(h.dress,h.fr?.dress)||'+'}</span><span>드레스</span></button></div>
+      ${[0,1].map(j=>`<div class="slotw"><button class="slot" data-hvs="${i}:${j}"><span class="ph${P(h.hairs?.[j])?' on':''}">${imgF(h.hairs?.[j],h.fr?.[j])||'+'}</span><span>헤어 ${j+1}</span></button></div>`).join('')}</div>
       <input data-pk="hv.${i}.hairTxt" value="${esc(h.hairTxt||'')}" placeholder="헤어 이름 (예: 러블리 똥머리)" style="margin-top:8px"></div>`).join('')}
     <div class="newlook"><button class="chip" data-act="hvadd">+ 드레스 추가</button>${looks().some(l=>P(l.dress))?'<button class="chip" data-act="hvfrom">착장에서 드레스 불러오기</button>':''}</div>`;
   }else{
@@ -778,7 +780,9 @@ function planClick(e){
   }
   const hs=e.target.closest('[data-hvs]');
   if(hs){const [i,slot]=hs.dataset.hvs.split(':'),h=p.hv[+i];if(!h)return;
-    return openGP({title:slot==='dress'?'드레스 사진':`헤어 ${+slot+1} 사진`,kind:slot==='dress'?'드레스':'신부헤어',onDone:([id])=>{const old=slot==='dress'?h.dress:(h.hairs||[])[+slot];if(slot==='dress')h.dress=id;else{h.hairs=[...(h.hairs||['',''])];h.hairs[+slot]=id}savePlan();dropIfOrphan(old);renderPlanPanel()}})}
+    const cur=slot==='dress'?h.dress:(h.hairs||[])[+slot];
+    if(P(cur)&&!e.target.closest('[data-hvnew]'))return openHvAct(+i,slot);
+    return openGP({title:slot==='dress'?'드레스 사진':`헤어 ${+slot+1} 사진`,kind:slot==='dress'?'드레스':'신부헤어',onDone:([id])=>{const old=slot==='dress'?h.dress:(h.hairs||[])[+slot];if(slot==='dress')h.dress=id;else{h.hairs=[...(h.hairs||['',''])];h.hairs[+slot]=id}if(h.fr)delete h.fr[slot];savePlan();dropIfOrphan(old);renderPlanPanel()}})}
   const hd=e.target.closest('[data-hvdel]');
   if(hd){const i=+hd.dataset.hvdel,h=p.hv[i];if(!h._arm){h._arm=true;renderPlanPanel();setTimeout(()=>{if(h._arm){delete h._arm;renderPlanPanel()}},2500);return}
     p.hv.splice(i,1);savePlan();[h.dress,...(h.hairs||[])].forEach(dropIfOrphan);renderPlanPanel();return}
@@ -788,6 +792,22 @@ function planClick(e){
   const mu=e.target.closest('[data-must]');
   if(mu){const it=p.must.filter(x=>P(x.id))[+mu.dataset.must];if(!it)return;
     return openIED({title:'꼭 찍고 싶은 컷',id:it.id,cap:it.cap,ph:'예: 베일 날리기',onCap:v=>{it.cap=v;savePlan();renderPlanPanel()},onRemove:()=>{p.must=p.must.filter(x=>x!==it);savePlan();dropIfOrphan(it.id);renderPlanPanel()}})}
+}
+let hvAct=null;
+function openHvAct(i,slot){
+  const h=S.plan.hv[i],id=slot==='dress'?h.dress:h.hairs[+slot];hvAct={i,slot};
+  $('#panel').innerHTML=`<div class="grab"></div><div class="ph-top"><h3>${slot==='dress'?'드레스':'헤어 '+(+slot+1)} 사진</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
+  <div class="hvprev">${imgF(id,h.fr?.[slot])}</div>
+  <div class="srcs"><button class="src" data-act="hva-adj"><b>크기 · 위치 조정</b><span>확대·축소하고 끌어서 시안에 보일 부분을 맞춰요</span></button>
+  <button class="src" data-act="hva-new"><b>사진 바꾸기</b><span>앨범이나 사진보관함에서 다시 골라요</span></button></div>
+  <div class="acts"><button class="ghost danger" data-act="hva-rm">이 사진 빼기</button></div>`;$('#sheet').hidden=false;
+}
+function hvActClick(e){
+  const {i,slot}=hvAct,h=S.plan.hv[i];if(!h){hvAct=null;return closeSheet()}
+  const id=slot==='dress'?h.dress:h.hairs[+slot];
+  if(e.target.closest('[data-act=hva-adj]')){hvAct=null;return openAdj({id,fr:h.fr?.[slot],label:slot==='dress'?'드레스':'헤어 '+(+slot+1),onSave:fr=>{h.fr={...(h.fr||{}),[slot]:fr};savePlan();renderPlanPanel()}})}
+  if(e.target.closest('[data-act=hva-new]')){hvAct=null;closeSheet();const b=document.querySelector(`[data-hvs="${i}:${slot}"]`);if(b){b.setAttribute('data-hvnew','1');b.click();b.removeAttribute('data-hvnew')}return}
+  if(e.target.closest('[data-act=hva-rm]')){hvAct=null;if(slot==='dress')h.dress='';else h.hairs[+slot]='';if(h.fr)delete h.fr[slot];savePlan();dropIfOrphan(id);closeSheet();renderPlanPanel()}
 }
 function planChange(e){const k=e.target.dataset.pk;if(!k)return;const path=k.split('.');let o=S.plan;for(let i=0;i<path.length-1;i++){o=o[isNaN(path[i])?path[i]:+path[i]];if(!o)return}o[path.at(-1)]=e.target.value;savePlan()}
 
@@ -851,14 +871,17 @@ function saveShotCap(v){if(!shotEd)return;const l=S.looks.get(shotEd.lookId);if(
 let adj=null;
 function openAdjust(lookId,field){
   const l=S.looks.get(lookId);if(!l||!P(l[field]))return closeSheet();
-  const fr=l.fr?.[field]||{};pick=null;
-  adj={lookId,field,s:num(fr.s,1,1,5),x:num(fr.x,50,0,100),y:num(fr.y,50,0,100)};
-  const lab=(SLOTS.find(x=>x[0]===field)||[])[1]||'';
+  openAdj({id:l[field],fr:l.fr?.[field],label:(SLOTS.find(x=>x[0]===field)||[])[1]||'',onSave:fr=>{const c=S.looks.get(lookId);if(c)saveLook({...c,fr:{...(c.fr||{}),[field]:fr}})}});
+}
+function openAdj({id,fr,label,onSave}){
+  fr=fr||{};pick=null;
+  adj={onSave,s:num(fr.s,1,.5,5),x:num(fr.x,50,0,100),y:num(fr.y,50,0,100)};
+  const lab=label;const l={[0]:id},field=0;
   $('#panel').innerHTML=`<div class="grab"></div>
   <div class="ph-top"><h3>${esc(lab)} 클로즈업 조정</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
-  <p class="hint" style="margin:0 0 12px">두 손가락으로 벌려 확대하고, 끌어서 위치를 맞춰요.</p>
+  <p class="hint" style="margin:0 0 12px">두 손가락으로 벌리거나 오므려 크기를 바꾸고, 끌어서 위치를 맞춰요.</p>
   <div class="adj-frame" id="adjF"><img src="${esc(P(l[field]).url)}" alt="" draggable="false"></div>
-  <label class="adj-zoom"><span>확대</span><input type="range" id="adjS" min="1" max="5" step="0.01"></label>
+  <label class="adj-zoom"><span>확대</span><input type="range" id="adjS" min="0.5" max="5" step="0.01"></label>
   <div class="acts"><button class="ghost" data-act="adj-reset">원래대로</button><button class="primary" data-act="adj-done">완료</button></div>`;
   $('#sheet').hidden=false;paintAdj();
   const F=$('#adjF'),pts=new Map();let base=null;
@@ -870,14 +893,14 @@ function openAdjust(lookId,field){
       const k=150/adj.s;adj.x=num(adj.x-(e.clientX-prev.x)/r.width*k,50,0,100);adj.y=num(adj.y-(e.clientY-prev.y)/r.height*k,50,0,100);
     }else{
       const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
-      if(!base)base={d,s:adj.s};else adj.s=num(base.s*d/base.d,1,1,5);
+      if(!base)base={d,s:adj.s};else adj.s=num(base.s*d/base.d,1,.5,5);
     }
     paintAdj();
   });
   const up=e=>{pts.delete(e.pointerId);base=null};
   F.addEventListener('pointerup',up);F.addEventListener('pointercancel',up);
-  F.addEventListener('wheel',e=>{e.preventDefault();adj.s=num(adj.s*(e.deltaY<0?1.08:1/1.08),1,1,5);paintAdj()},{passive:false});
-  $('#adjS').addEventListener('input',e=>{adj.s=num(e.target.value,1,1,5);paintAdj()});
+  F.addEventListener('wheel',e=>{e.preventDefault();adj.s=num(adj.s*(e.deltaY<0?1.08:1/1.08),1,.5,5);paintAdj()},{passive:false});
+  $('#adjS').addEventListener('input',e=>{adj.s=num(e.target.value,1,.5,5);paintAdj()});
 }
 function paintAdj(){const i=document.querySelector('#adjF img');if(!i||!adj)return;i.style.cssText=frCss(adj);const r=$('#adjS');if(r&&document.activeElement!==r)r.value=adj.s}
 
@@ -893,7 +916,7 @@ function rr(x,c,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);
 function drawPhoto(c,im,x,y,w,h,fr,r=10){
   c.save();c.shadowColor='rgba(60,40,30,.12)';c.shadowBlur=14;c.shadowOffsetY=4;rr(x,c,y,w,h,r);c.fillStyle=C.soft;c.fill();c.restore();
   c.save();rr(x,c,y,w,h,r);c.clip();
-  if(im){const s=num(fr?.s,1,1,5),px=num(fr?.x,50,0,100)/100,py=num(fr?.y,50,0,100)/100;
+  if(im){const s=num(fr?.s,1,.5,5),px=num(fr?.x,50,0,100)/100,py=num(fr?.y,50,0,100)/100;
     const k=Math.max(w/im.width,h/im.height);let dw=im.width*k,dh=im.height*k,dx=x+(w-dw)*px,dy=y+(h-dh)*py;
     const ox=x+w*px,oy=y+h*py;dx=ox+(dx-ox)*s;dy=oy+(dy-oy)*s;dw*=s;dh*=s;c.drawImage(im,dx,dy,dw,dh)}
   c.restore();
@@ -1066,10 +1089,10 @@ async function drawHV(x,pg){
   for(let k=0;k<pg.items.length;k++){const h=pg.items[k],cx=M+k*(cw+gap);
     if(k){x.fillStyle=C.line;x.fillRect(cx-gap/2,top,1.5,DH-96-top)}
     box(x,cx,top,cw,54,'드레스',h.dressTxt||'');
-    const dh=270,dw=Math.min(cw,dh*3/4);drawPhoto(x,P(h.dress)?await loadImg(P(h.dress).url):null,cx+(cw-dw)/2,top+64,dw,dh,null,6);
+    const dh=270,dw=Math.min(cw,dh*3/4);drawPhoto(x,P(h.dress)?await loadImg(P(h.dress).url):null,cx+(cw-dw)/2,top+64,dw,dh,h.fr?.dress,6);
     const hy=top+64+dh+12;box(x,cx,hy,cw,54,'헤어',h.hairTxt||'');
     const hw=(cw-8)/2,hh=Math.min(DH-100-(hy+64),hw*4/3);
-    for(let j=0;j<2;j++){const id=(h.hairs||[])[j];drawPhoto(x,P(id)?await loadImg(P(id).url):null,cx+j*(hw+8),hy+64,hw,hh,null,6)}
+    for(let j=0;j<2;j++){const id=(h.hairs||[])[j];drawPhoto(x,P(id)?await loadImg(P(id).url):null,cx+j*(hw+8),hy+64,hw,hh,h.fr?.[j],6)}
   }
 }
 async function drawPage(pg,n,total){
@@ -1336,6 +1359,7 @@ $('#pv').addEventListener('click',async e=>{
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-act=close]'))closeSheet()});
 $('#panel').addEventListener('click',e=>{
   if(gp){gpClick(e);return}
+  if(hvAct){hvActClick(e);return}
   if(ied){if(e.target.closest('[data-act=ied-done]'))return closeSheet();if(e.target.closest('[data-act=ied-rm]')){const r=ied.onRemove;ied=null;closeSheet();r();}return}
   if(tm){
     const u=e.target.closest('[data-tmup]');
@@ -1360,7 +1384,7 @@ $('#panel').addEventListener('click',e=>{
   }
   if(adj){
     if(e.target.closest('[data-act=adj-reset]')){adj={...adj,s:1,x:50,y:50};paintAdj();return}
-    if(e.target.closest('[data-act=adj-done]')){const l=S.looks.get(adj.lookId);if(l)saveLook({...l,fr:{...(l.fr||{}),[adj.field]:{s:+adj.s.toFixed(3),x:+adj.x.toFixed(2),y:+adj.y.toFixed(2)}}});closeSheet();return}
+    if(e.target.closest('[data-act=adj-done]')){const fn=adj.onSave,fr={s:+adj.s.toFixed(3),x:+adj.x.toFixed(2),y:+adj.y.toFixed(2)};closeSheet();fn&&fn(fr);return}
     return;
   }
   if(pick){
