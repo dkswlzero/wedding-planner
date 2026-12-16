@@ -166,6 +166,7 @@ main{padding-bottom:180px}
 .pv-shots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:8px}
 .pv-shots img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}
 .pv-acts{display:flex;gap:8px;margin:18px 0}
+.sech{margin:22px 0 0;font-size:20px}.sech em{display:block;font-style:normal;font-size:13px;color:var(--mute);font-weight:500;margin-top:2px}
 .look h3.pt{margin:0 0 4px;font-size:18px}.look h3.pt em{font-style:normal;font-size:13px;color:var(--mute);font-weight:500}
 .shots .cut.bad{outline:3px solid var(--ink);outline-offset:-3px}
 .hvrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
@@ -690,14 +691,14 @@ function renderLooks(){
 
 /* ---------- 헤메 · 헤어변형 · 꼭 찍고 싶은 컷 (plan) ---------- */
 const newPref=()=>({good:[],bad:[],like:'',hate:''});
-function planDefault(){return {shop:'꼼나나',makeup:newPref(),hair:newPref(),hv:[],must:[]}}
+function planDefault(){return {shop:'꼼나나',makeup:newPref(),mkg:newPref(),hair:newPref(),hv:[],must:[]}}
 function normPlan(v){const d=planDefault();v=v&&typeof v==='object'?v:{};
   const pref=x=>({good:Array.isArray(x?.good)?x.good:[],bad:Array.isArray(x?.bad)?x.bad:[],like:String(x?.like||''),hate:String(x?.hate||'')});
-  return {shop:typeof v.shop==='string'?v.shop:d.shop,makeup:pref(v.makeup),hair:pref(v.hair),hv:Array.isArray(v.hv)?v.hv:[],must:Array.isArray(v.must)?v.must:[]}}
+  return {shop:typeof v.shop==='string'?v.shop:d.shop,makeup:pref(v.makeup),mkg:pref(v.mkg),hair:pref(v.hair),hv:Array.isArray(v.hv)?v.hv:[],must:Array.isArray(v.must)?v.must:[]}}
 S.plan=planDefault();
 function savePlan(){if(db)db.doc('meta/plan').set(JSON.parse(JSON.stringify(S.plan))).catch(()=>toast('저장에 실패했어요'))}
 function planRefs(){const p=S.plan,ids=[];
-  for(const k of ['makeup','hair'])for(const g of ['good','bad'])p[k][g].forEach(it=>ids.push(it.id));
+  for(const k of ['makeup','mkg','hair'])for(const g of ['good','bad'])p[k][g].forEach(it=>ids.push(it.id));
   p.hv.forEach(h=>{ids.push(h.dress);(h.hairs||[]).forEach(x=>ids.push(x))});p.must.forEach(it=>ids.push(it.id));
   return new Set(ids.filter(Boolean))}
 
@@ -745,12 +746,12 @@ function renderPlanPanel(){
   ['#infoBox','#lookList','#newlook'].forEach(s=>$(s).hidden=cs!=='looks');
   const cp=$('#cpanel');cp.hidden=cs==='looks';if(cs==='looks')return;
   if(cs==='hm'){
-    const blk=(k,lab)=>`<div class="look"><h3 class="pt">${lab} <em>좋아요 · 싫어요</em></h3>
+    const blk=(k,lab,badPics=true)=>`<div class="look"><h3 class="pt">${lab} <em>좋아요 · 싫어요</em></h3>
       <div class="lab">좋아요 사진 <em>누르면 메모를 달아요</em></div><div class="shots">${thumbs(p[k].good,'hmg-'+k)}<button class="s plus" data-hmadd="${k}:good" aria-label="좋아요 사진 추가">+</button></div>
-      <div class="lab">싫어요 사진</div><div class="shots">${thumbs(p[k].bad,'hmb-'+k,' bad')}<button class="s plus" data-hmadd="${k}:bad" aria-label="싫어요 사진 추가">+</button></div>
-      <div class="lab">좋아요 <em>한 줄에 하나씩</em></div><textarea data-pk="${k}.like" placeholder="${k==='makeup'?'예: 하이라이트 + 피부 은은하게 광\n애교살 꼭 만들어주세요':'예: 잔머리 자연스럽게\n볼륨감 있는 업스타일'}">${esc(p[k].like)}</textarea>
-      <div class="lab">싫어요</div><textarea data-pk="${k}.hate" placeholder="${k==='makeup'?'예: 핑크핑크한 메이크업 X\n아이라인 너무 두껍게 X':'예: 너무 딱 붙는 올림머리 X'}">${esc(p[k].hate)}</textarea></div>`;
-    cp.innerHTML=`<div class="info" style="grid-template-columns:1fr"><label>헤메샵<input data-pk="shop" value="${esc(p.shop)}" placeholder="예: 꼼나나"></label></div>${blk('makeup','메이크업')}${blk('hair','헤어')}`;
+      ${badPics?`<div class="lab">싫어요 사진</div><div class="shots">${thumbs(p[k].bad,'hmb-'+k,' bad')}<button class="s plus" data-hmadd="${k}:bad" aria-label="싫어요 사진 추가">+</button></div>`:''}
+      <div class="lab">좋아요 <em>한 줄에 하나씩</em></div><textarea data-pk="${k}.like" placeholder="${k!=='hair'?'예: 하이라이트 + 피부 은은하게 광\n애교살 꼭 만들어주세요':'예: 잔머리 자연스럽게\n볼륨감 있는 업스타일'}">${esc(p[k].like)}</textarea>
+      <div class="lab">싫어요</div><textarea data-pk="${k}.hate" placeholder="${k!=='hair'?'예: 핑크핑크한 메이크업 X\n아이라인 너무 두껍게 X':'예: 너무 딱 붙는 올림머리 X'}">${esc(p[k].hate)}</textarea></div>`;
+    cp.innerHTML=`<div class="info" style="grid-template-columns:1fr"><label>헤메샵<input data-pk="shop" value="${esc(p.shop)}" placeholder="예: 꼼나나"></label></div><h3 class="sech">메이크업 <em>한 페이지에 지영 · 현성 나눠서 들어가요 · 싫어요는 글로 적어요</em></h3>${blk('makeup',WHO.bride+' 메이크업',false)}${blk('mkg',WHO.groom+' 메이크업',false)}<h3 class="sech">헤어</h3>${blk('hair','헤어')}`;
   }else if(cs==='hv'){
     cp.innerHTML=`<p class="hint">드레스마다 어울리는 헤어를 2개씩 정해요. 시안에는 한 장에 4벌씩 나와요.</p>
     ${p.hv.map((h,i)=>`<div class="look hv" data-hv="${i}"><div class="lh"><span class="num">${i+1}</span><input data-pk="hv.${i}.dressTxt" value="${esc(h.dressTxt||'')}" placeholder="드레스 이름 (예: 슬림드레스)"><button class="icon" data-hvdel="${i}" aria-label="삭제">${h._arm?'<b style="font-size:13px">삭제?</b>':'✕'}</button></div>
@@ -767,8 +768,8 @@ function planClick(e){
   const c=e.target.closest('[data-cs]');if(c){S.cs=c.dataset.cs;try{localStorage.setItem('wcs',S.cs)}catch{}render();return}
   const p=S.plan;
   const ha=e.target.closest('[data-hmadd]');
-  if(ha){const [k,g]=ha.dataset.hmadd.split(':');return openGP({title:`${k==='makeup'?'메이크업':'헤어'} ${g==='good'?'좋아요':'싫어요'} 사진`,multi:true,onDone:ids=>{p[k][g].push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}})}
-  for(const k of ['makeup','hair'])for(const [g,a] of [['good','hmg-'],['bad','hmb-']]){
+  if(ha){const [k,g]=ha.dataset.hmadd.split(':');return openGP({title:`${k==='makeup'?WHO.bride+' 메이크업':k==='mkg'?WHO.groom+' 메이크업':'헤어'} ${g==='good'?'좋아요':'싫어요'} 사진`,multi:true,onDone:ids=>{p[k][g].push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}})}
+  for(const k of ['makeup','mkg','hair'])for(const [g,a] of [['good','hmg-'],['bad','hmb-']]){
     const t=e.target.closest(`[data-${a}${k}]`);
     if(t){const arr=p[k][g].filter(it=>P(it.id)),it=arr[+t.dataset[(a+k).replace(/-([a-z])/g,(m,x)=>x.toUpperCase())]];if(!it)return;
       return openIED({title:g==='good'?'좋아요 사진':'싫어요 사진',id:it.id,cap:it.cap,ph:g==='good'?'예: ★ 가장 원하는 느낌':'예: 이런 과한 색조 X',onCap:v=>{it.cap=v;savePlan();renderPlanPanel()},onRemove:()=>{p[k][g]=p[k][g].filter(x=>x!==it);savePlan();dropIfOrphan(it.id);renderPlanPanel()}})}
@@ -959,7 +960,7 @@ function deckPlan(){
   if(secOn('hv'))for(let k=0;k<hv.length;k+=4)pages.push({type:'hv',eyebrow:'Dress & Hair',title:`드레스 & 헤어${k?' (계속)':''}`,sub:'드레스마다 헤어를 정해서 가져왔어요',items:hv.slice(k,k+4)});
   const hasPref=k=>{const r=S.plan[k];return r.good.some(it=>P(it.id))||r.bad.some(it=>P(it.id))||r.like.trim()||r.hate.trim()};
   const shop=S.plan.shop?` · ${S.plan.shop}`:'';
-  if(secOn('makeup')&&hasPref('makeup'))pages.push({type:'pref',key:'makeup',eyebrow:'Hair & Makeup'+shop,title:'메이크업',sub:'Makeup  ·  좋아요 / 싫어요로 나눠서 정리했어요'});
+  if(secOn('makeup')&&(hasPref('makeup')||hasPref('mkg')))pages.push({type:'mk2',eyebrow:'Hair & Makeup'+shop,title:'메이크업',sub:'Makeup  ·  신부 · 신랑 나눠서 정리했어요'});
   if(secOn('hairpref')&&hasPref('hair'))pages.push({type:'pref',key:'hair',eyebrow:'Hair & Makeup'+shop,title:'헤어',sub:'Hair  ·  좋아요 / 싫어요로 나눠서 정리했어요'});
   return pages;
 }
@@ -995,6 +996,28 @@ async function drawPref(x,pg){
     const lines=String(t||'').split('\n').map(s=>s.trim()).filter(Boolean),max=Math.max(1,Math.floor((bh-50)/26));
     lines.slice(0,max).forEach((s,i)=>text(x,'· '+s,bx+18,by+60+i*26,16,{w:500,max:bw-36}));
     if(!lines.length)text(x,'—',bx+18,by+60,16,{w:500,color:C.mute});
+  }
+}
+async function drawMk2(x){
+  const gap=40,cw=(DW-2*M-gap)/2,top=M+150;
+  x.fillStyle=C.line;x.fillRect(M+cw+gap/2,top,1.5,DH-96-top);
+  for(const [k,[key,lab]] of [['makeup','신부 메이크업'],['mkg','신랑 메이크업']].entries()){
+    const pr=S.plan[key],cx=M+k*(cw+gap),good=pr.good.filter(it=>P(it.id)).slice(0,3);
+    text(x,lab,cx,top+6,17,{w:800,color:C.acc});
+    const g=14;let pw=(cw-2*g)/3,ph=pw*4/3;if(ph>272){ph=272;pw=ph*3/4}
+    const py=top+46;
+    if(good.length){for(let j=0;j<good.length;j++){const it=good[j],px=cx+j*(pw+g);
+      if(it.cap)text(x,'★ '+it.cap,px+pw/2,py-8,13,{w:700,align:'center',max:pw});
+      drawPhoto(x,await loadImg(P(it.id).url),px,py,pw,ph,null,6)}}
+    else{rr(cx,x,py,cw,ph,8);x.fillStyle=C.soft;x.fill();text(x,'사진 없음',cx+cw/2,py+ph/2+6,16,{w:500,color:C.mute,align:'center'})}
+    let by=py+ph+20;const bh=(DH-96-by-14)/2;
+    for(const [lb,t,col] of [['좋아요',pr.like,C.ink],['싫어요',pr.hate,C.acc]]){
+      rr(cx,x,by,cw,bh,8);x.fillStyle='#fff';x.fill();x.lineWidth=1.5;x.strokeStyle=lb==='싫어요'?'#e2b9c3':'#cfc4bf';x.stroke();
+      text(x,lb,cx+16,by+26,15,{w:800,color:col});
+      const lines=String(t||'').split('\n').map(s=>s.trim()).filter(Boolean),mx=Math.max(1,Math.floor((bh-38)/23));
+      lines.slice(0,mx).forEach((s,i)=>text(x,'· '+s,cx+16,by+50+i*23,15,{w:500,max:cw-32}));
+      if(!lines.length)text(x,'—',cx+16,by+50,15,{w:500,color:C.mute});
+      by+=bh+14}
   }
 }
 async function drawHV(x,pg){
@@ -1044,7 +1067,8 @@ async function drawPage(pg,n,total){
     for(const [k,v] of lookRows(l)){text(x,k,px+28,y,14,{w:700,color:C.acc});y=wrap(x,v,px+28,y+27,19,iw,k==='컨셉 · 요청'?2:1,{w:500})+10;if(y>bottom-80)break}
     if(l.memo&&y<bottom-60){text(x,'★ 꼭 찍어주세요',px+28,y,14,{w:700,color:C.acc});wrap(x,l.memo,px+28,y+27,18,iw,Math.max(1,Math.floor((bottom-y-40)/26)),{w:500,lh:1.4})}
     if(!lookRows(l).length&&!l.memo)wrap(x,'촬영 컨셉에서 드레스·헤어 설명과 요청을 적으면 여기에 나와요',px+28,y,17,iw,3,{w:500,color:C.mute});
-  }else if(pg.type==='pref'){frame(x,pg,n,total);await drawPref(x,pg)}
+  }else if(pg.type==='mk2'){frame(x,pg,n,total);await drawMk2(x)}
+  else if(pg.type==='pref'){frame(x,pg,n,total);await drawPref(x,pg)}
   else if(pg.type==='hv'){frame(x,pg,n,total);await drawHV(x,pg)}
   else if(pg.type==='grid8'){frame(x,pg,n,total);await photoGrid(x,pg.items,M,DW-M,M+150,DH-92)}
   else{frame(x,pg,n,total);await photoRow(x,pg.items,M,DW-M,M+170,DH-100)}
