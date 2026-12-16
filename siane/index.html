@@ -166,6 +166,7 @@ main{padding-bottom:180px}
 .pv-shots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:8px}
 .pv-shots img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}
 .pv-acts{display:flex;gap:8px;margin:18px 0}
+#looks [hidden]{display:none!important}
 .sech{margin:22px 0 0;font-size:20px}.sech em{display:block;font-style:normal;font-size:13px;color:var(--mute);font-weight:500;margin-top:2px}
 .look h3.pt{margin:0 0 4px;font-size:18px}.look h3.pt em{font-style:normal;font-size:13px;color:var(--mute);font-weight:500}
 .shots .cut.bad{outline:3px solid var(--ink);outline-offset:-3px}
@@ -746,12 +747,13 @@ function renderPlanPanel(){
   ['#infoBox','#lookList','#newlook'].forEach(s=>$(s).hidden=cs!=='looks');
   const cp=$('#cpanel');cp.hidden=cs==='looks';if(cs==='looks')return;
   if(cs==='hm'){
-    const blk=(k,lab,badPics=true)=>`<div class="look"><h3 class="pt">${lab} <em>좋아요 · 싫어요</em></h3>
-      <div class="lab">좋아요 사진 <em>누르면 메모를 달아요</em></div><div class="shots">${thumbs(p[k].good,'hmg-'+k)}<button class="s plus" data-hmadd="${k}:good" aria-label="좋아요 사진 추가">+</button></div>
-      ${badPics?`<div class="lab">싫어요 사진</div><div class="shots">${thumbs(p[k].bad,'hmb-'+k,' bad')}<button class="s plus" data-hmadd="${k}:bad" aria-label="싫어요 사진 추가">+</button></div>`:''}
-      <div class="lab">좋아요 <em>한 줄에 하나씩</em></div><textarea data-pk="${k}.like" placeholder="${k!=='hair'?'예: 하이라이트 + 피부 은은하게 광\n애교살 꼭 만들어주세요':'예: 잔머리 자연스럽게\n볼륨감 있는 업스타일'}">${esc(p[k].like)}</textarea>
-      <div class="lab">싫어요</div><textarea data-pk="${k}.hate" placeholder="${k!=='hair'?'예: 핑크핑크한 메이크업 X\n아이라인 너무 두껍게 X':'예: 너무 딱 붙는 올림머리 X'}">${esc(p[k].hate)}</textarea></div>`;
-    cp.innerHTML=`<div class="info" style="grid-template-columns:1fr"><label>헤메샵<input data-pk="shop" value="${esc(p.shop)}" placeholder="예: 꼼나나"></label></div><h3 class="sech">메이크업 <em>한 페이지에 지영 · 현성 나눠서 들어가요 · 싫어요는 글로 적어요</em></h3>${blk('makeup',WHO.bride+' 메이크업',false)}${blk('mkg',WHO.groom+' 메이크업',false)}<h3 class="sech">헤어</h3>${blk('hair','헤어')}`;
+    const pics=(k,lab)=>`<div class="lab">${lab} 사진 <em>누르면 메모를 달아요</em></div><div class="shots">${thumbs(p[k].good,'hmg-'+k)}<button class="s plus" data-hmadd="${k}:good" aria-label="${lab} 사진 추가">+</button></div>`;
+    const txt=(k,ph1,ph2)=>`<div class="lab">좋아요 <em>한 줄에 하나씩</em></div><textarea data-pk="${k}.like" placeholder="${ph1}">${esc(p[k].like)}</textarea>
+      <div class="lab">싫어요</div><textarea data-pk="${k}.hate" placeholder="${ph2}">${esc(p[k].hate)}</textarea>`;
+    cp.innerHTML=`<div class="info" style="grid-template-columns:1fr"><label>헤메샵<input data-pk="shop" value="${esc(p.shop)}" placeholder="예: 꼼나나"></label></div>
+    <p class="hint">시안에는 ‘헤어 & 메이크업’ 한 장에 신부 · 신랑이 같이 나와요.</p>
+    <div class="look"><h3 class="pt">${WHO.bride} <em>신부 · 메이크업 + 헤어</em></h3>${pics('makeup','메이크업')}${pics('hair','헤어')}${txt('makeup','예: 하이라이트 + 피부 은은하게 광\n애교살 꼭 만들어주세요\n잔머리 자연스럽게','예: 핑크핑크한 메이크업 X\n아이라인 너무 두껍게 X')}</div>
+    <div class="look"><h3 class="pt">${WHO.groom} <em>신랑 · 헤어</em></h3>${pics('mkg','헤어')}${txt('mkg','예: 이마 살짝 보이게\n자연스러운 볼륨','예: 너무 딱 붙는 머리 X')}</div>`;
   }else if(cs==='hv'){
     cp.innerHTML=`<p class="hint">드레스마다 어울리는 헤어를 2개씩 정해요. 시안에는 한 장에 4벌씩 나와요.</p>
     ${p.hv.map((h,i)=>`<div class="look hv" data-hv="${i}"><div class="lh"><span class="num">${i+1}</span><input data-pk="hv.${i}.dressTxt" value="${esc(h.dressTxt||'')}" placeholder="드레스 이름 (예: 슬림드레스)"><button class="icon" data-hvdel="${i}" aria-label="삭제">${h._arm?'<b style="font-size:13px">삭제?</b>':'✕'}</button></div>
@@ -937,7 +939,7 @@ async function photoGrid(c,items,x0,x1,top,bottom,cols=4,rows=2){
     drawPhoto(c,p?await loadImg(p.url):null,x,y,w,h,it.fr,8);
     if(it.cap)text(c,it.cap,x,y+h+22,14,{w:700,max:w})}
 }
-const DECK_SEC=[['cover','표지'],['looks','착장'],['cuts','착장별 컷'],['must','꼭 찍고 싶은 컷'],['bg','장소별 사진'],['hv','드레스 & 헤어'],['makeup','메이크업'],['hairpref','헤어 좋아요·싫어요']];
+const DECK_SEC=[['cover','표지'],['looks','착장'],['cuts','착장별 컷'],['must','꼭 찍고 싶은 컷'],['bg','장소별 사진'],['hv','드레스 & 헤어'],['hm','헤어 & 메이크업']];
 const secOn=k=>!(S.info.deckOff||[]).includes(k);
 function deckPlan(){
   const ls=looks(),lib=photos(),i=S.info,pages=[];
@@ -960,8 +962,7 @@ function deckPlan(){
   if(secOn('hv'))for(let k=0;k<hv.length;k+=4)pages.push({type:'hv',eyebrow:'Dress & Hair',title:`드레스 & 헤어${k?' (계속)':''}`,sub:'드레스마다 헤어를 정해서 가져왔어요',items:hv.slice(k,k+4)});
   const hasPref=k=>{const r=S.plan[k];return r.good.some(it=>P(it.id))||r.bad.some(it=>P(it.id))||r.like.trim()||r.hate.trim()};
   const shop=S.plan.shop?` · ${S.plan.shop}`:'';
-  if(secOn('makeup')&&(hasPref('makeup')||hasPref('mkg')))pages.push({type:'mk2',eyebrow:'Hair & Makeup'+shop,title:'메이크업',sub:'Makeup  ·  신부 · 신랑 나눠서 정리했어요'});
-  if(secOn('hairpref')&&hasPref('hair'))pages.push({type:'pref',key:'hair',eyebrow:'Hair & Makeup'+shop,title:'헤어',sub:'Hair  ·  좋아요 / 싫어요로 나눠서 정리했어요'});
+  if(secOn('hm')&&(hasPref('makeup')||hasPref('mkg')||hasPref('hair')))pages.push({type:'hm2',eyebrow:'Hair & Makeup'+shop,title:'헤어 & 메이크업',sub:'신부는 메이크업 · 헤어, 신랑은 헤어예요'});
   return pages;
 }
 function lookRows(l){
@@ -997,6 +998,40 @@ async function drawPref(x,pg){
     lines.slice(0,max).forEach((s,i)=>text(x,'· '+s,bx+18,by+60+i*26,16,{w:500,max:bw-36}));
     if(!lines.length)text(x,'—',bx+18,by+60,16,{w:500,color:C.mute});
   }
+}
+async function drawHM2(x){
+  const P2=S.plan,gap=40,top=M+150,bw=Math.round((DW-2*M-gap)*0.62),gw=DW-2*M-gap-bw,gx=M+bw+gap;
+  x.fillStyle=C.line;x.fillRect(gx-gap/2,top,1.5,DH-96-top);
+  const py=top+52,maxH=232;
+  async function row(groups,x0,w){ // groups:[[label,items]]
+    const n=groups.reduce((a,g)=>a+g[1].length,0)||1,gg=groups.filter(g=>g[1].length).length,g=12,sep=22;
+    let pw=(w-(n-gg)*g-(Math.max(gg,1)-1)*sep)/n,ph=pw*4/3;if(ph>maxH){ph=maxH;pw=ph*3/4}
+    let xx=x0;
+    for(const [lab,items] of groups){if(!items.length)continue;
+      text(x,lab,xx,py-12,13,{w:800,color:C.mute});
+      for(const it of items){drawPhoto(x,await loadImg(P(it.id).url),xx,py,pw,ph,null,6);
+        if(it.cap){x.save();rr(xx+6,x,py+ph-30,pw-12,24,6);x.fillStyle='rgba(255,255,255,.88)';x.fill();x.restore();text(x,'★ '+it.cap,xx+pw/2,py+ph-13,12,{w:700,align:'center',max:pw-20})}
+        xx+=pw+g}
+      xx+=sep-g}
+    if(!n||!groups.some(g=>g[1].length)){rr(x0,x,py,w,maxH*.6,8);x.fillStyle=C.soft;x.fill();text(x,'사진 없음',x0+w/2,py+maxH*.3+6,15,{w:500,color:C.mute,align:'center'});return maxH*.6}
+    return ph;
+  }
+  const ok=a=>a.filter(it=>P(it.id));
+  text(x,'신부',M,top+8,18,{w:800,color:C.acc});text(x,'메이크업 · 헤어',M+44,top+8,15,{w:600,color:C.mute});
+  const bh1=await row([['메이크업',ok(P2.makeup.good).slice(0,4)],['헤어',ok(P2.hair.good).slice(0,3)]],M,bw);
+  text(x,'신랑',gx,top+8,18,{w:800,color:C.acc});text(x,'헤어',gx+44,top+8,15,{w:600,color:C.mute});
+  const gh1=await row([['헤어',ok(P2.mkg.good).slice(0,3)]],gx,gw);
+  const join=(...a)=>a.filter(Boolean).join('\n');
+  const tbox=async(bx,by,w,h,lab,t,col,bord)=>{rr(bx,x,by,w,h,8);x.fillStyle='#fff';x.fill();x.lineWidth=1.5;x.strokeStyle=bord;x.stroke();
+    text(x,lab,bx+16,by+26,15,{w:800,color:col});
+    const lines=String(t||'').split('\n').map(s=>s.trim()).filter(Boolean),mx=Math.max(1,Math.floor((h-38)/23));
+    lines.slice(0,mx).forEach((s,i)=>text(x,'· '+s,bx+16,by+50+i*23,15,{w:500,max:w-32}));if(!lines.length)text(x,'—',bx+16,by+50,15,{w:500,color:C.mute})};
+  const by=py+Math.max(bh1,gh1)+24,bh=DH-96-by;
+  await tbox(M,by,(bw-16)/2,bh,'좋아요',join(P2.makeup.like,P2.hair.like),C.ink,'#cfc4bf');
+  await tbox(M+(bw-16)/2+16,by,(bw-16)/2,bh,'싫어요',join(P2.makeup.hate,P2.hair.hate),C.acc,'#e2b9c3');
+  const gbh=(bh-14)/2;
+  await tbox(gx,by,gw,gbh,'좋아요',P2.mkg.like,C.ink,'#cfc4bf');
+  await tbox(gx,by+gbh+14,gw,gbh,'싫어요',P2.mkg.hate,C.acc,'#e2b9c3');
 }
 async function drawMk2(x){
   const gap=40,cw=(DW-2*M-gap)/2,top=M+150;
@@ -1067,7 +1102,8 @@ async function drawPage(pg,n,total){
     for(const [k,v] of lookRows(l)){text(x,k,px+28,y,14,{w:700,color:C.acc});y=wrap(x,v,px+28,y+27,19,iw,k==='컨셉 · 요청'?2:1,{w:500})+10;if(y>bottom-80)break}
     if(l.memo&&y<bottom-60){text(x,'★ 꼭 찍어주세요',px+28,y,14,{w:700,color:C.acc});wrap(x,l.memo,px+28,y+27,18,iw,Math.max(1,Math.floor((bottom-y-40)/26)),{w:500,lh:1.4})}
     if(!lookRows(l).length&&!l.memo)wrap(x,'촬영 컨셉에서 드레스·헤어 설명과 요청을 적으면 여기에 나와요',px+28,y,17,iw,3,{w:500,color:C.mute});
-  }else if(pg.type==='mk2'){frame(x,pg,n,total);await drawMk2(x)}
+  }else if(pg.type==='hm2'){frame(x,pg,n,total);await drawHM2(x)}
+  else if(pg.type==='mk2'){frame(x,pg,n,total);await drawMk2(x)}
   else if(pg.type==='pref'){frame(x,pg,n,total);await drawPref(x,pg)}
   else if(pg.type==='hv'){frame(x,pg,n,total);await drawHV(x,pg)}
   else if(pg.type==='grid8'){frame(x,pg,n,total);await photoGrid(x,pg.items,M,DW-M,M+150,DH-92)}
@@ -1383,7 +1419,9 @@ render();
   let first=true;
   db.collection('photos').onSnapshot(snap=>{if(first&&!snap.metadata?.fromCache){first=false;setTimeout(cropAll,600)}},()=>{});
   db.doc('meta/tags').onSnapshot(s=>{if(s.exists&&Array.isArray(s.data().bg)){S.tags=s.data().bg.filter(t=>typeof t==='string');schedule();if(tm&&!document.activeElement?.dataset?.tm)renderTM()}},()=>{});
-  db.doc('meta/plan').onSnapshot(s=>{if(s.exists){S.plan=normPlan(s.data());const a=document.activeElement;if(!(a&&a.closest&&a.closest('#cpanel')))schedule()}},()=>{});
+  db.doc('meta/plan').onSnapshot(s=>{if(s.exists){S.plan=normPlan(s.data());
+    {const h=S.plan.hair;if(h.like.trim()||h.hate.trim()){const j=(x,y)=>[x,y].map(v=>v.trim()).filter(Boolean).join('\n');S.plan.makeup.like=j(S.plan.makeup.like,h.like);S.plan.makeup.hate=j(S.plan.makeup.hate,h.hate);h.like='';h.hate='';savePlan()}}
+   const a=document.activeElement;if(!(a&&a.closest&&a.closest('#cpanel')))schedule()}},()=>{});
   db.doc('meta/info').onSnapshot(s=>{if(s.exists){S.info={...S.info,...s.data()};schedule()}},()=>{});
   schedule();
 })();
