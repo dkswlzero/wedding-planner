@@ -110,7 +110,8 @@ main{padding-bottom:180px}
 .lh input:focus{outline:0;border-bottom:2px solid var(--acc)}
 .icon{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--mute);font-size:18px}
 .handle{cursor:grab;touch-action:none}
-.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.slots{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-top:12px}
+.pair.p3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .slotw{display:grid;gap:4px;align-content:start}
 .stx{font-size:16px;padding:6px 8px;border-radius:8px;min-height:34px;text-align:center}
@@ -155,7 +156,7 @@ main{padding-bottom:180px}
 .pv-look{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;padding:18px 0;border-bottom:1px solid var(--line)}
 .pv-look .n{font-size:28px;font-weight:800;color:var(--acc);line-height:1}
 .pv-look h3{margin:0;font-size:20px}
-.pv-imgs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 8px}
+.pv-imgs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 8px}
 .pv-imgs figure{margin:0}
 .pv-imgs .frm{display:block;aspect-ratio:3/4;overflow:hidden;border-radius:8px;background:var(--soft)}
 .pv-imgs .frm img{aspect-ratio:auto;height:100%;border-radius:0}
@@ -290,8 +291,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const BG=['정원','커튼','창가','야외','숲','파티','계단','소파','테이블','화이트','블랙','야간'];
 const KINDS=['신부헤어','드레스','신랑헤어','신랑예복','포즈','소품'];
-const SLOTS=[['bHair','신부 헤어','신부헤어'],['dress','신부 드레스','드레스'],['gHair','신랑 헤어','신랑헤어'],['groom','신랑 예복','신랑예복']];
-const SLOT_PH={"bHair": "예: 긴머리 웨이브 펌", "dress": "예: 기본드레스", "gHair": "예: 내린머리", "groom": "예: 블랙 턱시도"};
+const SLOTS=[['bHair','신부 헤어','신부헤어'],['bHair2','신부 헤어 2','신부헤어'],['dress','신부 드레스','드레스'],['gHair','신랑 헤어','신랑헤어'],['groom','신랑 예복','신랑예복']];
+const SLOT_PH={"bHair": "예: 긴머리 웨이브 펌", "bHair2": "예: 로우번", "dress": "예: 기본드레스", "gHair": "예: 내린머리", "groom": "예: 블랙 턱시도"};
 const PRESET=['기본드레스','실크머메이드','포니테일','유색드레스','가운샷','블랙드레스'];
 
 const S={photos:new Map(),looks:new Map(),checks:new Map(),info:{date:'',studio:'',mood:''},tags:null,sel:null,tab:'photos',filter:'all',grouped:true,who:'bride'};
@@ -488,7 +489,7 @@ h2{font-size:20px;margin:32px 0 6px}
 .look{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 12px;padding:18px 0;border-bottom:1px solid var(--line)}
 .look .n{font-size:26px;font-weight:800;line-height:1}
 .look h3{margin:0;font-size:19px}
-.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 8px}
+.four{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 8px}
 .four figure{margin:0}.four img,.four .x{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:var(--soft);display:block}
 .four figcaption{font-size:12px;color:var(--mute);margin-top:3px;font-weight:600}
 .row{font-size:14px;margin:4px 0}.row b{color:var(--mute);font-weight:600;margin-right:8px}
@@ -677,7 +678,7 @@ function renderLooks(){
   const bgUsed=tagList();
   $('#lookList').innerHTML=ls.length?ls.map((l,i)=>`<article class="look" data-look="${esc(l.id)}">
     <div class="lh"><span class="num">${i+1}</span><input data-f="title" value="${esc(l.title)}" aria-label="착장 이름"><button class="icon handle" aria-label="순서 이동">☰</button><button class="icon" data-act="dellook" aria-label="착장 삭제">${l._arm?'<span class="danger" style="font-size:13px;font-weight:700">삭제?</span>':'✕'}</button></div>
-    <div class="slots">${[['신부',SLOTS.slice(0,2)],['신랑',SLOTS.slice(2)]].map(([who,ss])=>`<div class="pair"><h4>${who}</h4>${ss.map(([f,lab])=>`<div class="slotw"><button class="slot" data-slot="${f}"><span class="ph${P(l[f])?' on':''}">${imgF(l[f],l.fr?.[f])||'+'}</span><span>${lab.split(' ')[1]}</span></button><input class="stx" data-stx="${f}" value="${esc(l.txt?.[f]||'')}" placeholder="${SLOT_PH[f]}" aria-label="${lab} 설명"></div>`).join('')}</div>`).join('')}</div>
+    <div class="slots">${[['신부',SLOTS.slice(0,3)],['신랑',SLOTS.slice(3)]].map(([who,ss])=>`<div class="pair${ss.length===3?' p3':''}"><h4>${who}</h4>${ss.map(([f,lab])=>`<div class="slotw"><button class="slot" data-slot="${f}"><span class="ph${P(l[f])?' on':''}">${imgF(l[f],l.fr?.[f])||'+'}</span><span>${lab.replace(/^(신부|신랑) /,'')}</span></button><input class="stx" data-stx="${f}" value="${esc(l.txt?.[f]||'')}" placeholder="${SLOT_PH[f]}" aria-label="${lab} 설명"></div>`).join('')}</div>`).join('')}</div>
     <div class="lab">배경 <em>여러 개 고를 수 있어요</em></div>
     <div class="wrapchips">${bgUsed.map(t=>`<button class="chip acc" data-lbg="${esc(t)}" aria-pressed="${(l.bg||[]).includes(t)}">#${esc(t)}</button>`).join('')}</div>
     <div class="lab">컨셉 · 요청</div>
@@ -788,7 +789,7 @@ function planClick(e){
   if(hd){const i=+hd.dataset.hvdel,h=p.hv[i];if(!h._arm){h._arm=true;renderPlanPanel();setTimeout(()=>{if(h._arm){delete h._arm;renderPlanPanel()}},2500);return}
     p.hv.splice(i,1);savePlan();[h.dress,...(h.hairs||[])].forEach(dropIfOrphan);renderPlanPanel();return}
   if(e.target.closest('[data-act=hvadd]')){p.hv.push({dress:'',dressTxt:'',hairs:['',''],hairTxt:''});savePlan();renderPlanPanel();return}
-  if(e.target.closest('[data-act=hvfrom]')){const have=new Set(p.hv.map(h=>h.dress));looks().filter(l=>P(l.dress)&&!have.has(l.dress)).forEach(l=>p.hv.push({dress:l.dress,dressTxt:l.txt?.dress||l.title||'',hairs:[P(l.bHair)?l.bHair:'',''],hairTxt:l.txt?.bHair||''}));savePlan();renderPlanPanel();toast('착장의 드레스를 불러왔어요');return}
+  if(e.target.closest('[data-act=hvfrom]')){const have=new Set(p.hv.map(h=>h.dress));looks().filter(l=>P(l.dress)&&!have.has(l.dress)).forEach(l=>p.hv.push({dress:l.dress,dressTxt:l.txt?.dress||l.title||'',hairs:[P(l.bHair)?l.bHair:'',P(l.bHair2)?l.bHair2:''],hairTxt:[l.txt?.bHair,l.txt?.bHair2].filter(Boolean).join(' / ')}));savePlan();renderPlanPanel();toast('착장의 드레스를 불러왔어요');return}
   if(e.target.closest('[data-act=mustadd]'))return openGP({title:'꼭 찍고 싶은 컷',multi:true,onDone:ids=>{S.plan.must.push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}});
   const mu=e.target.closest('[data-must]');
   if(mu){const mi=+mu.dataset.must,it=p.must.filter(x=>P(x.id))[mi];if(!it)return;
@@ -991,7 +992,7 @@ function deckPlan(){
 }
 function lookRows(l){
   const v=f=>l.txt?.[f]||(P(l[f])?.tags||[]).slice(0,3).join(' · ');
-  return [['신부 드레스',v('dress')],['신부 헤어',v('bHair')],['신랑 의상',v('groom')],['신랑 헤어',v('gHair')],['촬영 공간',(l.bg||[]).join(' · ')],['컨셉 · 요청',l.req]].filter(r=>r[1]);
+  return [['신부 드레스',v('dress')],['신부 헤어',[v('bHair'),v('bHair2')].filter(Boolean).join(' / ')],['신랑 의상',v('groom')],['신랑 헤어',v('gHair')],['촬영 공간',(l.bg||[]).join(' · ')],['컨셉 · 요청',l.req]].filter(r=>r[1]);
 }
 function box(c,x,y,w,h,lab,val,{accent=C.acc,fill='#fff'}={}){
   rr(x,c,y,w,h,8);c.fillStyle=fill;c.fill();c.lineWidth=1.5;c.strokeStyle='#cfc4bf';c.stroke();
