@@ -51,6 +51,7 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
   </div>
   <input type="file" id="file" accept="image/*" multiple hidden>
   <input type="file" id="file2" accept="image/*" multiple hidden>
+  <input type="file" id="file3" accept="image/*" multiple hidden>
 </header>
 
 <style>
@@ -135,7 +136,9 @@ main{padding-bottom:180px}
 .danger{font-weight:700}
 </style>
 <section id="looks" hidden>
-  <div class="info">
+  <div class="pv-seg" id="cseg" role="tablist"></div>
+  <div id="cpanel" hidden></div>
+  <div class="info" id="infoBox">
     <label>촬영일<input id="iDate" type="date"></label>
     <label>스튜디오<input id="iStudio" placeholder="예: 소피소"></label>
     <label class="full">원하는 분위기<input id="iMood" placeholder="예: 청순 · 단아 · 러블리"></label>
@@ -163,6 +166,11 @@ main{padding-bottom:180px}
 .pv-shots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:8px}
 .pv-shots img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}
 .pv-acts{display:flex;gap:8px;margin:18px 0}
+.look h3.pt{margin:0 0 4px;font-size:18px}.look h3.pt em{font-style:normal;font-size:13px;color:var(--mute);font-weight:500}
+.shots .cut.bad{outline:3px solid var(--ink);outline-offset:-3px}
+.hvrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.mustg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:10px}
+#cpanel .tile .tg{max-width:calc(100% - 12px)}
 .likes{display:flex;align-items:center;gap:10px;margin-top:10px}
 .pv-seg{display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:12px;margin:16px 0 4px}
 .pv-seg button{flex:1;min-height:40px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mute)}
@@ -304,7 +312,7 @@ function saveInfo(){if(db)db.doc('meta/info').set(S.info).catch(()=>{})}
 function schedule(){
   const a=document.activeElement;
   if(dragging||(a&&a.closest&&a.closest('#looks,#checks')&&/INPUT|TEXTAREA/.test(a.tagName))){pending=true;return}
-  cancelAnimationFrame(schedule.f);schedule.f=requestAnimationFrame(render);
+  cancelAnimationFrame(schedule.f);schedule.f=requestAnimationFrame(()=>{const b=document.activeElement;if(b&&b.closest&&b.closest('#looks,#checks')&&/INPUT|TEXTAREA/.test(b.tagName)){pending=true;return}render()});
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending){pending=false;schedule()}},50));
 
@@ -648,7 +656,7 @@ function renderPhotoSheet(){
     <button class="ghost danger" data-act="delphoto">${delArm?'한 번 더 누르면 삭제':'삭제'}</button>
   </div>`;
 }
-function closeSheet(){dEd=false;if(shotEd){const i=$('#shotCap');if(i)saveShotCap(i.value)}$('#sheet').hidden=true;cur=null;pick=null;adj=null;shotEd=null;tm=false;tmArm='';S.selTag=false;schedule()}
+function closeSheet(){if(ied)iedFlush();gp=null;dEd=false;if(shotEd){const i=$('#shotCap');if(i)saveShotCap(i.value)}$('#sheet').hidden=true;cur=null;pick=null;adj=null;shotEd=null;tm=false;tmArm='';S.selTag=false;schedule()}
 
 /* ---------- 촬영 컨셉 ---------- */
 const lookSorts=[];
@@ -658,6 +666,7 @@ const num=(v,d,lo,hi)=>{v=+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v
 function frCss(fr){const s=num(fr?.s,1,1,5),x=num(fr?.x,50,0,100),y=num(fr?.y,50,0,100);return `object-position:${x}% ${y}%;transform:scale(${s});transform-origin:${x}% ${y}%`}
 function imgF(id,fr){const p=P(id);return p?`<img src="${esc(p.url)}" alt="" style="${frCss(fr)}">`:''}
 function renderLooks(){
+  renderPlanPanel();if((S.cs||'looks')!=='looks')return;
   lookSorts.splice(0).forEach(s=>s.destroy());
   for(const [k,id] of [['date','#iDate'],['studio','#iStudio'],['mood','#iMood']]){const el=$(id);if(document.activeElement!==el)el.value=S.info[k]||''}
   const ls=looks();
@@ -679,11 +688,111 @@ function renderLooks(){
   if(window.Sortable&&ls.length>1)lookSorts.push(new Sortable($('#lookList'),{handle:'.handle',animation:160,onStart:()=>dragging=true,onEnd:e=>{dragging=false;[...e.to.children].forEach((c,i)=>{const l=S.looks.get(c.dataset.look);if(l&&l.order!==i)saveLook({...l,order:i})});schedule()}}));
 }
 
+/* ---------- 헤메 · 헤어변형 · 꼭 찍고 싶은 컷 (plan) ---------- */
+const newPref=()=>({good:[],bad:[],like:'',hate:''});
+function planDefault(){return {shop:'꼼나나',makeup:newPref(),hair:newPref(),hv:[],must:[]}}
+function normPlan(v){const d=planDefault();v=v&&typeof v==='object'?v:{};
+  const pref=x=>({good:Array.isArray(x?.good)?x.good:[],bad:Array.isArray(x?.bad)?x.bad:[],like:String(x?.like||''),hate:String(x?.hate||'')});
+  return {shop:typeof v.shop==='string'?v.shop:d.shop,makeup:pref(v.makeup),hair:pref(v.hair),hv:Array.isArray(v.hv)?v.hv:[],must:Array.isArray(v.must)?v.must:[]}}
+S.plan=planDefault();
+function savePlan(){if(db)db.doc('meta/plan').set(JSON.parse(JSON.stringify(S.plan))).catch(()=>toast('저장에 실패했어요'))}
+function planRefs(){const p=S.plan,ids=[];
+  for(const k of ['makeup','hair'])for(const g of ['good','bad'])p[k][g].forEach(it=>ids.push(it.id));
+  p.hv.forEach(h=>{ids.push(h.dress);(h.hairs||[]).forEach(x=>ids.push(x))});p.must.forEach(it=>ids.push(it.id));
+  return new Set(ids.filter(Boolean))}
+
+/* 범용 사진 고르기: 앨범 또는 사진보관함 */
+let gp=null;
+function openGP({title,multi=false,kind='',onDone}){gp={title,multi,kind,onDone,mode:'choose',filter:'all',sel:new Set()};renderGP();$('#sheet').hidden=false}
+function renderGP(){
+  const all=photos();
+  if(gp.mode==='choose'){
+    $('#panel').innerHTML=`<div class="grab"></div><div class="ph-top"><h3>${esc(gp.title)}</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
+    <div class="srcs"><button class="src" data-act="gp-album"><b>앨범에서 올리기</b><span>휴대폰 사진을 바로 넣어요. 사진보관함에는 추가되지 않아요.</span></button>
+    <button class="src" data-act="gp-lib"${all.length?'':' disabled'}><b>사진보관함에서 고르기</b><span>${all.length?`보관함 사진 ${all.length}장 중에서 골라요.`:'사진보관함에 사진이 아직 없어요.'}</span></button></div>`;return}
+  const tags=[...new Set(all.flatMap(p=>[p.bg,p.kind]).filter(Boolean))],list=all.filter(p=>matches(p,gp.filter));
+  $('#panel').innerHTML=`<div class="grab"></div><div class="ph-top"><button class="icon" data-act="gp-back" aria-label="뒤로">‹</button><h3 style="flex:1;margin-left:4px">사진보관함에서 고르기</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
+  <div class="chips">${['all','__like',...tags].map(t=>`<button class="chip" data-gpf="${esc(t)}" aria-pressed="${gp.filter===t}">${t==='all'?'전체':t==='__like'?'♥ 좋아요':'#'+esc(t)}</button>`).join('')}</div>
+  <div class="grid">${list.map(p=>`<button class="tile${gp.sel.has(p.id)?' chosen':''}" data-gpp="${esc(p.id)}"><img src="${esc(p.url)}" alt="" loading="lazy">${p.bg?`<span class="tg">#${esc(p.bg)}</span>`:''}</button>`).join('')}</div>
+  ${gp.multi?`<div class="acts"><button class="primary" data-act="gp-done">${gp.sel.size}장 넣기</button></div>`:''}`;
+}
+function gpClick(e){
+  if(e.target.closest('[data-act=gp-album]')){const f=$('#file3');f.multiple=gp.multi;f.click();return true}
+  if(e.target.closest('[data-act=gp-lib]')){gp.mode='grid';renderGP();return true}
+  if(e.target.closest('[data-act=gp-back]')){gp.mode='choose';renderGP();return true}
+  const f=e.target.closest('[data-gpf]');if(f){gp.filter=f.dataset.gpf;renderGP();return true}
+  const t=e.target.closest('[data-gpp]');
+  if(t){const id=t.dataset.gpp;if(gp.multi){gp.sel.has(id)?gp.sel.delete(id):gp.sel.add(id);renderGP()}else{const g=gp;gp=null;closeSheet();g.onDone([id])}return true}
+  if(e.target.closest('[data-act=gp-done]')){const g=gp;gp=null;closeSheet();if(g.sel.size)g.onDone([...g.sel]);return true}
+  return true;
+}
+
+/* 사진 한 장 메모·빼기 */
+let ied=null;
+function openIED({title,id,cap,ph,onCap,onRemove}){const p=P(id);if(!p)return;ied={onCap,onRemove,cap0:cap||''};
+  $('#panel').innerHTML=`<div class="grab"></div><div class="ph-top"><h3>${esc(title)}</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
+  <img class="big" src="${esc(p.url)}" alt=""><div class="lab">사진 위·아래 메모</div>
+  <input id="iedCap" value="${esc(cap||'')}" placeholder="${esc(ph||'예: 가장 원하는 느낌')}" enterkeyhint="done">
+  <div class="acts"><button class="ghost danger" data-act="ied-rm">빼기</button><button class="primary" data-act="ied-done">완료</button></div>`;$('#sheet').hidden=false}
+function iedFlush(){if(!ied)return;const i=$('#iedCap');const v=i?i.value.trim():'';if(v!==ied.cap0)ied.onCap(v);ied=null}
+
+/* 촬영 컨셉 하위 화면 */
+const CS=[['looks','착장'],['hm','헤메'],['hv','헤어 변형'],['must','꼭 찍을 컷']];
+const thumbs=(arr,attr,extra='')=>arr.filter(it=>P(it.id)).map((it,i)=>`<button class="s cut${extra}" data-${attr}="${i}">${img(it.id)}${it.cap?'<i>메모</i>':''}</button>`).join('');
+function renderPlanPanel(){
+  const p=S.plan,cs=S.cs||'looks';
+  $('#cseg').innerHTML=CS.map(([k,l])=>`<button data-cs="${k}" aria-selected="${cs===k}">${l}</button>`).join('');
+  ['#infoBox','#lookList','#newlook'].forEach(s=>$(s).hidden=cs!=='looks');
+  const cp=$('#cpanel');cp.hidden=cs==='looks';if(cs==='looks')return;
+  if(cs==='hm'){
+    const blk=(k,lab)=>`<div class="look"><h3 class="pt">${lab} <em>좋아요 · 싫어요</em></h3>
+      <div class="lab">좋아요 사진 <em>누르면 메모를 달아요</em></div><div class="shots">${thumbs(p[k].good,'hmg-'+k)}<button class="s plus" data-hmadd="${k}:good" aria-label="좋아요 사진 추가">+</button></div>
+      <div class="lab">싫어요 사진</div><div class="shots">${thumbs(p[k].bad,'hmb-'+k,' bad')}<button class="s plus" data-hmadd="${k}:bad" aria-label="싫어요 사진 추가">+</button></div>
+      <div class="lab">좋아요 <em>한 줄에 하나씩</em></div><textarea data-pk="${k}.like" placeholder="${k==='makeup'?'예: 하이라이트 + 피부 은은하게 광\n애교살 꼭 만들어주세요':'예: 잔머리 자연스럽게\n볼륨감 있는 업스타일'}">${esc(p[k].like)}</textarea>
+      <div class="lab">싫어요</div><textarea data-pk="${k}.hate" placeholder="${k==='makeup'?'예: 핑크핑크한 메이크업 X\n아이라인 너무 두껍게 X':'예: 너무 딱 붙는 올림머리 X'}">${esc(p[k].hate)}</textarea></div>`;
+    cp.innerHTML=`<div class="info" style="grid-template-columns:1fr"><label>헤메샵<input data-pk="shop" value="${esc(p.shop)}" placeholder="예: 꼼나나"></label></div>${blk('makeup','메이크업')}${blk('hair','헤어')}`;
+  }else if(cs==='hv'){
+    cp.innerHTML=`<p class="hint">드레스마다 어울리는 헤어를 2개씩 정해요. 시안에는 한 장에 4벌씩 나와요.</p>
+    ${p.hv.map((h,i)=>`<div class="look hv" data-hv="${i}"><div class="lh"><span class="num">${i+1}</span><input data-pk="hv.${i}.dressTxt" value="${esc(h.dressTxt||'')}" placeholder="드레스 이름 (예: 슬림드레스)"><button class="icon" data-hvdel="${i}" aria-label="삭제">${h._arm?'<b style="font-size:13px">삭제?</b>':'✕'}</button></div>
+      <div class="hvrow"><div class="slotw"><button class="slot" data-hvs="${i}:dress"><span class="ph${P(h.dress)?' on':''}">${img(h.dress)||'+'}</span><span>드레스</span></button></div>
+      ${[0,1].map(j=>`<div class="slotw"><button class="slot" data-hvs="${i}:${j}"><span class="ph${P(h.hairs?.[j])?' on':''}">${img(h.hairs?.[j])||'+'}</span><span>헤어 ${j+1}</span></button></div>`).join('')}</div>
+      <input data-pk="hv.${i}.hairTxt" value="${esc(h.hairTxt||'')}" placeholder="헤어 이름 (예: 러블리 똥머리)" style="margin-top:8px"></div>`).join('')}
+    <div class="newlook"><button class="chip" data-act="hvadd">+ 드레스 추가</button>${looks().some(l=>P(l.dress))?'<button class="chip" data-act="hvfrom">착장에서 드레스 불러오기</button>':''}</div>`;
+  }else{
+    cp.innerHTML=`<p class="hint">시안의 ‘꼭 찍고 싶은 컷’ 페이지에 한 장에 8장씩 들어가요. 사진을 누르면 메모를 달거나 뺄 수 있어요.</p>
+    <div class="mustg">${p.must.filter(it=>P(it.id)).map((it,i)=>`<button class="tile" data-must="${i}"><img src="${esc(P(it.id).url)}" alt="" loading="lazy">${it.cap?`<span class="tg">${esc(it.cap)}</span>`:''}<span class="no">${i+1}</span></button>`).join('')}<button class="tile upl" data-act="mustadd"><span>+<br>사진 추가</span></button></div>`;
+  }
+}
+function planClick(e){
+  const c=e.target.closest('[data-cs]');if(c){S.cs=c.dataset.cs;try{localStorage.setItem('wcs',S.cs)}catch{}render();return}
+  const p=S.plan;
+  const ha=e.target.closest('[data-hmadd]');
+  if(ha){const [k,g]=ha.dataset.hmadd.split(':');return openGP({title:`${k==='makeup'?'메이크업':'헤어'} ${g==='good'?'좋아요':'싫어요'} 사진`,multi:true,onDone:ids=>{p[k][g].push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}})}
+  for(const k of ['makeup','hair'])for(const [g,a] of [['good','hmg-'],['bad','hmb-']]){
+    const t=e.target.closest(`[data-${a}${k}]`);
+    if(t){const arr=p[k][g].filter(it=>P(it.id)),it=arr[+t.dataset[(a+k).replace(/-([a-z])/g,(m,x)=>x.toUpperCase())]];if(!it)return;
+      return openIED({title:g==='good'?'좋아요 사진':'싫어요 사진',id:it.id,cap:it.cap,ph:g==='good'?'예: ★ 가장 원하는 느낌':'예: 이런 과한 색조 X',onCap:v=>{it.cap=v;savePlan();renderPlanPanel()},onRemove:()=>{p[k][g]=p[k][g].filter(x=>x!==it);savePlan();dropIfOrphan(it.id);renderPlanPanel()}})}
+  }
+  const hs=e.target.closest('[data-hvs]');
+  if(hs){const [i,slot]=hs.dataset.hvs.split(':'),h=p.hv[+i];if(!h)return;
+    return openGP({title:slot==='dress'?'드레스 사진':`헤어 ${+slot+1} 사진`,kind:slot==='dress'?'드레스':'신부헤어',onDone:([id])=>{const old=slot==='dress'?h.dress:(h.hairs||[])[+slot];if(slot==='dress')h.dress=id;else{h.hairs=[...(h.hairs||['',''])];h.hairs[+slot]=id}savePlan();dropIfOrphan(old);renderPlanPanel()}})}
+  const hd=e.target.closest('[data-hvdel]');
+  if(hd){const i=+hd.dataset.hvdel,h=p.hv[i];if(!h._arm){h._arm=true;renderPlanPanel();setTimeout(()=>{if(h._arm){delete h._arm;renderPlanPanel()}},2500);return}
+    p.hv.splice(i,1);savePlan();[h.dress,...(h.hairs||[])].forEach(dropIfOrphan);renderPlanPanel();return}
+  if(e.target.closest('[data-act=hvadd]')){p.hv.push({dress:'',dressTxt:'',hairs:['',''],hairTxt:''});savePlan();renderPlanPanel();return}
+  if(e.target.closest('[data-act=hvfrom]')){const have=new Set(p.hv.map(h=>h.dress));looks().filter(l=>P(l.dress)&&!have.has(l.dress)).forEach(l=>p.hv.push({dress:l.dress,dressTxt:l.txt?.dress||l.title||'',hairs:[P(l.bHair)?l.bHair:'',''],hairTxt:l.txt?.bHair||''}));savePlan();renderPlanPanel();toast('착장의 드레스를 불러왔어요');return}
+  if(e.target.closest('[data-act=mustadd]'))return openGP({title:'꼭 찍고 싶은 컷',multi:true,onDone:ids=>{p.must.push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}});
+  const mu=e.target.closest('[data-must]');
+  if(mu){const it=p.must.filter(x=>P(x.id))[+mu.dataset.must];if(!it)return;
+    return openIED({title:'꼭 찍고 싶은 컷',id:it.id,cap:it.cap,ph:'예: 베일 날리기',onCap:v=>{it.cap=v;savePlan();renderPlanPanel()},onRemove:()=>{p.must=p.must.filter(x=>x!==it);savePlan();dropIfOrphan(it.id);renderPlanPanel()}})}
+}
+function planChange(e){const k=e.target.dataset.pk;if(!k)return;const path=k.split('.');let o=S.plan;for(let i=0;i<path.length-1;i++){o=o[isNaN(path[i])?path[i]:+path[i]];if(!o)return}o[path.at(-1)]=e.target.value;savePlan()}
+
 /* ---------- 사진 고르기 ---------- */
 // 컨셉 전용(look) 사진이 더 이상 어떤 착장에도 안 쓰이면 지워요
 function dropIfOrphan(id){
   const p=id&&P(id);if(!p||!p.look)return;
-  const used=looks().some(l=>SLOTS.some(x=>l[x[0]]===id)||(l.shots||[]).includes(id));if(used)return;
+  const used=looks().some(l=>SLOTS.some(x=>l[x[0]]===id)||(l.shots||[]).includes(id))||planRefs().has(id);if(used)return;
   S.photos.delete(id);if(db)db.doc('photos/'+id).delete().catch(()=>{});
   if(assets&&p.assetId)assets.delete(p.assetId).catch(()=>{});
 }
@@ -827,7 +936,7 @@ async function photoGrid(c,items,x0,x1,top,bottom,cols=4,rows=2){
     drawPhoto(c,p?await loadImg(p.url):null,x,y,w,h,it.fr,8);
     if(it.cap)text(c,it.cap,x,y+h+22,14,{w:700,max:w})}
 }
-const DECK_SEC=[['cover','표지'],['looks','착장'],['cuts','찍고 싶은 컷'],['bg','배경별 사진']];
+const DECK_SEC=[['cover','표지'],['looks','착장'],['cuts','착장별 컷'],['must','꼭 찍고 싶은 컷'],['bg','장소별 사진'],['hv','드레스 & 헤어'],['makeup','메이크업'],['hairpref','헤어 좋아요·싫어요']];
 const secOn=k=>!(S.info.deckOff||[]).includes(k);
 function deckPlan(){
   const ls=looks(),lib=photos(),i=S.info,pages=[];
@@ -837,18 +946,67 @@ function deckPlan(){
     const shots=(l.shots||[]).filter(P),no=String(n+1).padStart(2,'0');
     if(secOn('cuts'))for(let k=0;k<shots.length;k+=4)pages.push({type:'grid',eyebrow:`LOOK ${no} · CUTS`,title:`${n+1}. ${l.title||'착장'} · 찍고 싶은 컷${k?' (계속)':''}`,sub:'사진 아래 메모를 참고해 주세요',note:'사진은 포즈·분위기 참고용이에요.',items:shots.slice(k,k+4).map(id=>({id,cap:l.cap?.[id]||''}))});
   });
-  const inc=lib.filter(p=>!p.deckOff);
-  const groups=secOn('bg')?[...tagList().map(t=>[t,inc.filter(p=>p.bg===t)]),['기타',inc.filter(p=>!p.bg)]].filter(g=>g[1].length):[];
+  const must=S.plan.must.filter(it=>P(it.id)),mp=Math.ceil(must.length/8);
+  if(secOn('must'))for(let k=0;k<must.length;k+=8)pages.push({type:'grid8',eyebrow:'Must-have shots',title:'꼭 찍고 싶은 컷',sub:`Must-have Shots  ${k/8+1}/${mp}`,items:must.slice(k,k+8)});
+  const inc=lib.filter(p=>!p.deckOff),poff=new Set(i.placeOff||[]);
+  const groups=secOn('bg')?[...tagList().map(t=>[t,inc.filter(p=>p.bg===t)]),['기타',inc.filter(p=>!p.bg)]].filter(g=>g[1].length&&!poff.has(g[0])):[];
   for(const [t,ps] of groups){
     const used=ls.map((l,n)=>(l.bg||[]).includes(t)?`착장 ${n+1} · ${l.title||'착장'}`:'').filter(Boolean);
     const sub=[i.mood&&`원하는 느낌: ${i.mood}`,used.join(', '),'사진은 포즈 참고용이에요'].filter(Boolean).join('   |   ');
     for(let k=0;k<ps.length;k+=8)pages.push({type:'grid8',eyebrow:'Pose by space',title:`배경 · ${t}${k?' (계속)':''}`,sub,items:ps.slice(k,k+8).map(p=>({id:p.id,cap:p.memo||''}))});
   }
+  const hv=S.plan.hv.filter(h=>P(h.dress)||(h.hairs||[]).some(P)||h.dressTxt);
+  if(secOn('hv'))for(let k=0;k<hv.length;k+=4)pages.push({type:'hv',eyebrow:'Dress & Hair',title:`드레스 & 헤어${k?' (계속)':''}`,sub:'드레스마다 헤어를 정해서 가져왔어요',items:hv.slice(k,k+4)});
+  const hasPref=k=>{const r=S.plan[k];return r.good.some(it=>P(it.id))||r.bad.some(it=>P(it.id))||r.like.trim()||r.hate.trim()};
+  const shop=S.plan.shop?` · ${S.plan.shop}`:'';
+  if(secOn('makeup')&&hasPref('makeup'))pages.push({type:'pref',key:'makeup',eyebrow:'Hair & Makeup'+shop,title:'메이크업',sub:'Makeup  ·  좋아요 / 싫어요로 나눠서 정리했어요'});
+  if(secOn('hairpref')&&hasPref('hair'))pages.push({type:'pref',key:'hair',eyebrow:'Hair & Makeup'+shop,title:'헤어',sub:'Hair  ·  좋아요 / 싫어요로 나눠서 정리했어요'});
   return pages;
 }
 function lookRows(l){
   const v=f=>l.txt?.[f]||(P(l[f])?.tags||[]).slice(0,3).join(' · ');
   return [['신부 드레스',v('dress')],['신부 헤어',v('bHair')],['신랑 의상',v('groom')],['신랑 헤어',v('gHair')],['촬영 공간',(l.bg||[]).join(' · ')],['컨셉 · 요청',l.req]].filter(r=>r[1]);
+}
+function box(c,x,y,w,h,lab,val,{accent=C.acc,fill='#fff'}={}){
+  rr(x,c,y,w,h,8);c.fillStyle=fill;c.fill();c.lineWidth=1.5;c.strokeStyle='#cfc4bf';c.stroke();
+  text(c,lab,x+14,y+24,14,{w:700,color:accent});if(val!=null)text(c,val||'',x+14,y+h-14,16,{w:600,max:w-28});
+}
+async function drawPref(x,pg){
+  const pr=S.plan[pg.key],shop=S.plan.shop,isM=pg.key==='makeup';
+  const good=pr.good.filter(it=>P(it.id)).slice(0,4),bad=pr.bad.filter(it=>P(it.id)).slice(0,2);
+  const top=M+150;
+  text(x,isM?'신부 메이크업':'신부 헤어',M,top+4,15,{w:700,color:C.acc});
+  const n=good.length+bad.length,gap=16,sepG=bad.length&&good.length?40:0;
+  let ph=330,pw=ph*3/4;const tot=n*pw+(n-1)*gap+sepG;if(tot>DW-2*M){pw=(DW-2*M-sepG-(n-1)*gap)/n;ph=pw*4/3}
+  let xx=M;const py=top+44;
+  for(const [arr,isBad] of [[good,false],[bad,true]]){
+    for(const it of arr){
+      if(it.cap)text(x,(isBad?'':'★ ')+it.cap,xx+pw/2,py-10,14,{w:700,color:isBad?C.acc:C.ink,align:'center',max:pw});
+      drawPhoto(x,await loadImg(P(it.id).url),xx,py,pw,ph,null,6);
+      if(isBad){x.lineWidth=4;x.strokeStyle=C.acc;rr(xx,x,py,pw,ph,6);x.stroke()}
+      xx+=pw+gap}
+    if(!isBad&&bad.length&&good.length)xx+=sepG-gap+gap;
+  }
+  if(!n)text(x,'촬영 컨셉 → 헤메에서 좋아요·싫어요 사진을 넣으면 여기에 나와요',M,py+40,18,{w:500,color:C.mute});
+  const by=(n?py+ph:py+60)+28,bh=DH-96-by,bw=(DW-2*M-24)/2;
+  for(const [k,[lab,t,col]] of [['좋아요',pr.like,C.ink],['싫어요',pr.hate,C.acc]].entries()){
+    const bx=M+k*(bw+24);rr(bx,x,by,bw,bh,8);x.fillStyle='#fff';x.fill();x.lineWidth=1.5;x.strokeStyle='#cfc4bf';x.stroke();
+    text(x,lab,bx+18,by+30,17,{w:800,color:col});
+    const lines=String(t||'').split('\n').map(s=>s.trim()).filter(Boolean),max=Math.max(1,Math.floor((bh-50)/26));
+    lines.slice(0,max).forEach((s,i)=>text(x,'· '+s,bx+18,by+60+i*26,16,{w:500,max:bw-36}));
+    if(!lines.length)text(x,'—',bx+18,by+60,16,{w:500,color:C.mute});
+  }
+}
+async function drawHV(x,pg){
+  const cols=4,gap=22,cw=(DW-2*M-gap*(cols-1))/cols,top=M+150;
+  for(let k=0;k<pg.items.length;k++){const h=pg.items[k],cx=M+k*(cw+gap);
+    if(k){x.fillStyle=C.line;x.fillRect(cx-gap/2,top,1.5,DH-96-top)}
+    box(x,cx,top,cw,54,'드레스',h.dressTxt||'');
+    const dh=270,dw=Math.min(cw,dh*3/4);drawPhoto(x,P(h.dress)?await loadImg(P(h.dress).url):null,cx+(cw-dw)/2,top+64,dw,dh,null,6);
+    const hy=top+64+dh+12;box(x,cx,hy,cw,54,'헤어',h.hairTxt||'');
+    const hw=(cw-8)/2,hh=Math.min(DH-100-(hy+64),hw*4/3);
+    for(let j=0;j<2;j++){const id=(h.hairs||[])[j];drawPhoto(x,P(id)?await loadImg(P(id).url):null,cx+j*(hw+8),hy+64,hw,hh,null,6)}
+  }
 }
 async function drawPage(pg,n,total){
   const c=document.createElement('canvas');c.width=DW;c.height=DH;const x=c.getContext('2d');
@@ -886,11 +1044,13 @@ async function drawPage(pg,n,total){
     for(const [k,v] of lookRows(l)){text(x,k,px+28,y,14,{w:700,color:C.acc});y=wrap(x,v,px+28,y+27,19,iw,k==='컨셉 · 요청'?2:1,{w:500})+10;if(y>bottom-80)break}
     if(l.memo&&y<bottom-60){text(x,'★ 꼭 찍어주세요',px+28,y,14,{w:700,color:C.acc});wrap(x,l.memo,px+28,y+27,18,iw,Math.max(1,Math.floor((bottom-y-40)/26)),{w:500,lh:1.4})}
     if(!lookRows(l).length&&!l.memo)wrap(x,'촬영 컨셉에서 드레스·헤어 설명과 요청을 적으면 여기에 나와요',px+28,y,17,iw,3,{w:500,color:C.mute});
-  }else if(pg.type==='grid8'){frame(x,pg,n,total);await photoGrid(x,pg.items,M,DW-M,M+150,DH-92)}
+  }else if(pg.type==='pref'){frame(x,pg,n,total);await drawPref(x,pg)}
+  else if(pg.type==='hv'){frame(x,pg,n,total);await drawHV(x,pg)}
+  else if(pg.type==='grid8'){frame(x,pg,n,total);await photoGrid(x,pg.items,M,DW-M,M+150,DH-92)}
   else{frame(x,pg,n,total);await photoRow(x,pg.items,M,DW-M,M+170,DH-100)}
   return new Promise(ok=>c.toBlob(b=>ok(b),'image/jpeg',.9));
 }
-function deckKey(){return JSON.stringify([S.info,tagList(),looks().map(({_arm,...l})=>l),photos().map(p=>[p.id,p.bg,p.order,p.url,p.memo,!!p.deckOff])])}
+function deckKey(){return JSON.stringify([S.plan,S.info,tagList(),looks().map(({_arm,...l})=>l),photos().map(p=>[p.id,p.bg,p.order,p.url,p.memo,!!p.deckOff])])}
 async function buildDeck(){
   const key=deckKey();if(deck.key===key&&deck.urls.length)return;if(deck.busy)return;
   deck.busy=true;const plan=deckPlan(),urls=[];
@@ -924,7 +1084,7 @@ function renderDeckEdit(){
   <div class="lab">넣을 페이지</div>
   <div class="wrapchips">${DECK_SEC.map(([k,lab])=>`<button class="chip" data-sec="${k}" aria-pressed="${secOn(k)}">${secOn(k)?'✓ ':''}${lab}</button>`).join('')}</div>
   <div class="lab">배경별 사진 <em>${on}/${lib.length}장 들어가요 · 누르면 빼고 넣어요</em></div>
-  ${groups.map(([t,ps])=>`<div class="gsec"><h2 style="font-size:16px">#${esc(t)}<span>${ps.filter(p=>!p.deckOff).length}/${ps.length}장</span><button class="ghost" style="margin-left:auto;min-height:32px;font-size:13px" data-gall="${esc(t)}">${ps.some(p=>p.deckOff)?'모두 넣기':'모두 빼기'}</button></h2>
+  ${groups.map(([t,ps])=>`<div class="gsec"><h2 style="font-size:16px">#${esc(t)}<span>${ps.filter(p=>!p.deckOff).length}/${ps.length}장</span><button class="ghost" style="margin-left:auto;min-height:32px;font-size:13px" data-poff="${esc(t)}">${(S.info.placeOff||[]).includes(t)?'장소 넣기':'장소 빼기'}</button><button class="ghost" style="min-height:32px;font-size:13px" data-gall="${esc(t)}">${ps.some(p=>p.deckOff)?'사진 모두 넣기':'사진 모두 빼기'}</button></h2>${(S.info.placeOff||[]).includes(t)?'<p class="hint" style="margin:-4px 0 6px">이 장소는 시안에서 빠져 있어요</p>':''}
     <div class="grid">${ps.map(p=>`<button class="tile${p.deckOff?' off':' chosen'}" data-dk="${esc(p.id)}"><img src="${esc(p.url)}" alt="" loading="lazy"><span class="ck">${p.deckOff?'':'✓'}</span></button>`).join('')}</div></div>`).join('')}
   <div class="acts"><button class="primary" data-act="close">완료</button></div>`;
 }
@@ -1085,6 +1245,13 @@ $('#looks').addEventListener('change',e=>{
   const l=S.looks.get(card.dataset.look);if(l){const {_arm,...c}=l;saveLook({...c,[f]:e.target.value})}
 });
 
+$('#cseg').addEventListener('click',planClick);
+$('#cpanel').addEventListener('click',planClick);
+$('#cpanel').addEventListener('change',planChange);
+$('#file3').addEventListener('change',async e=>{
+  const files=[...e.target.files];e.target.value='';if(!gp||!files.length)return;const g=gp;gp=null;closeSheet();
+  const ids=await addFiles(files,{look:true,...(g.kind?{kind:g.kind}:{})});if(ids.length)g.onDone(g.multi?ids:[ids[0]]);
+});
 $('#ckHide').addEventListener('click',()=>{S.ckHide=!S.ckHide;renderChecks()});
 $('#ckList').addEventListener('submit',e=>{e.preventDefault();const f=e.target.closest('form');const i=f.querySelector('input');addCheck(f.dataset.sec,i.value);const n=document.querySelector(`[data-ckin="${f.dataset.sec}"]`);if(n){n.value='';n.focus()}});
 $('#ckList').addEventListener('click',e=>{
@@ -1102,6 +1269,8 @@ $('#pv').addEventListener('click',async e=>{
 
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-act=close]'))closeSheet()});
 $('#panel').addEventListener('click',e=>{
+  if(gp){gpClick(e);return}
+  if(ied){if(e.target.closest('[data-act=ied-done]'))return closeSheet();if(e.target.closest('[data-act=ied-rm]')){const r=ied.onRemove;ied=null;closeSheet();r();}return}
   if(tm){
     const u=e.target.closest('[data-tmup]');
     if(u){const i=+u.dataset.tmup;if(i>0){const l=tagList();[l[i-1],l[i]]=[l[i],l[i-1]];saveTags(l);renderTM();schedule()}return}
@@ -1110,6 +1279,7 @@ $('#panel').addEventListener('click',e=>{
     return;
   }
   if(dEd){
+    const po=e.target.closest('[data-poff]');if(po){const t=po.dataset.poff,s2=new Set(S.info.placeOff||[]);s2.has(t)?s2.delete(t):s2.add(t);S.info={...S.info,placeOff:[...s2]};saveInfo();return renderDeckEdit()}
     const sc=e.target.closest('[data-sec]');
     if(sc){const k=sc.dataset.sec,off=new Set(S.info.deckOff||[]);off.has(k)?off.delete(k):off.add(k);S.info={...S.info,deckOff:[...off]};saveInfo();return renderDeckEdit()}
     const t=e.target.closest('[data-dk]');if(t){const p=P(t.dataset.dk);if(p)savePhoto({...p,deckOff:!p.deckOff});return renderDeckEdit()}
@@ -1169,10 +1339,10 @@ $('#panel').addEventListener('submit',e=>{
   if(p&&v){savePhoto({...p,tags:[...new Set([...(p.tags||[]),v])]});renderPhotoSheet();setTimeout(()=>$('#tagIn')?.focus(),0)}
 });
 $('#panel').addEventListener('change',e=>{if(e.target.dataset.tm!=null)return renameTag(e.target.dataset.tm,e.target.value);if(e.target.id==='pmemo'){const p=P(cur);if(p)savePhoto({...p,memo:e.target.value})}});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='shotCap'){e.preventDefault();closeSheet()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&(e.target.id==='shotCap'||e.target.id==='iedCap')){e.preventDefault();closeSheet()}});
 
 /* ---------- 시작 ---------- */
-try{const t=localStorage.getItem('wtab');if(t)S.tab=t;S.who=localStorage.getItem('wwho')==='groom'?'groom':'bride';S.grouped=localStorage.getItem('wgrp')!=='0';S.pv=localStorage.getItem('wpv')||'sum'}catch{}
+try{const t=localStorage.getItem('wtab');if(t)S.tab=t;S.cs=localStorage.getItem('wcs')||'looks';S.who=localStorage.getItem('wwho')==='groom'?'groom':'bride';S.grouped=localStorage.getItem('wgrp')!=='0';S.pv=localStorage.getItem('wpv')||'sum'}catch{}
 render();
 (async()=>{
   let d=null,a=null,dl=null;
@@ -1189,6 +1359,7 @@ render();
   let first=true;
   db.collection('photos').onSnapshot(snap=>{if(first&&!snap.metadata?.fromCache){first=false;setTimeout(cropAll,600)}},()=>{});
   db.doc('meta/tags').onSnapshot(s=>{if(s.exists&&Array.isArray(s.data().bg)){S.tags=s.data().bg.filter(t=>typeof t==='string');schedule();if(tm&&!document.activeElement?.dataset?.tm)renderTM()}},()=>{});
+  db.doc('meta/plan').onSnapshot(s=>{if(s.exists){S.plan=normPlan(s.data());const a=document.activeElement;if(!(a&&a.closest&&a.closest('#cpanel')))schedule()}},()=>{});
   db.doc('meta/info').onSnapshot(s=>{if(s.exists){S.info={...S.info,...s.data()};schedule()}},()=>{});
   schedule();
 })();
