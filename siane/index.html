@@ -1126,23 +1126,24 @@ async function drawPage(pg,n,total){
   }else if(pg.type==='look'){
     const l=pg.l,no=String(pg.n+1).padStart(2,'0');
     frame(x,{eyebrow:`Shooting order · Look ${no}`,title:`희망 구성 ${pg.n+1}. ${l.title||'착장'}`,sub:[`${pg.n+1}번째로 찍고 싶은 착장`,S.info.studio,S.info.date].filter(Boolean).join(' · ')},n,total);
-    const top=M+156,bottom=DH-96,PW=440,px=DW-M-PW;
-    const filled=SLOTS.filter(s=>P(l[s[0]]));
-    const items=(filled.length?filled:SLOTS).map(([f,lab])=>({id:l[f],fr:l.fr?.[f],cap:lab+(l.txt?.[f]?' · '+l.txt[f]:'')}));
-    { // 드레스 크게 + 나머지 2열
-      const capH=30,hi=items.findIndex(it=>it.cap.startsWith('신부 드레스')),hero=items[hi>=0?hi:0],rest=items.filter(it=>it!==hero);
-      const H=bottom-top,hh=H-capH,hw=hh*3/4;
-      drawPhoto(x,P(hero.id)?await loadImg(P(hero.id).url):null,M,top,hw,hh,hero.fr,10);text(x,hero.cap,M,top+hh+24,17,{w:700,max:hw});
-      if(rest.length){const gx=M+hw+24,aw=px-32-gx,cols=rest.length<=2?1:2,rows=Math.ceil(rest.length/cols),g=16;
-        let ch=(H-(rows-1)*g)/rows-capH,cw=ch*3/4;if(cols*cw+(cols-1)*g>aw){cw=(aw-(cols-1)*g)/cols;ch=cw*4/3}
-        for(let k=0;k<rest.length;k++){const it=rest[k],cx=gx+(k%cols)*(cw+g),cy=top+Math.floor(k/cols)*(ch+capH+g);
-          drawPhoto(x,P(it.id)?await loadImg(P(it.id).url):null,cx,cy,cw,ch,it.fr,8);text(x,it.cap,cx,cy+ch+22,15,{w:700,max:cw})}}
+    const top=M+150,bottom=DH-96,gap=56,half=(DW-2*M-gap)/2;
+    x.fillStyle=C.line;x.fillRect(M+half+gap/2,top+4,1.5,bottom-top-4);
+    const cap=f=>({id:l[f],fr:l.fr?.[f],lab:(SLOTS.find(s=>s[0]===f)||[])[1].replace(/^(신부|신랑) /,''),txt:l.txt?.[f]||''});
+    async function side(x0,who,main,subs){
+      text(x,who,x0,top+14,20,{w:800,color:C.acc});
+      const y0=top+30,capH=34,H=bottom-y0,g=16;
+      const mh=H-capH,mw=mh*3/4;
+      drawPhoto(x,P(main.id)?await loadImg(P(main.id).url):null,x0,y0,mw,mh,main.fr,10);
+      text(x,main.lab+(main.txt?' · '+main.txt:''),x0,y0+mh+26,18,{w:700,max:mw});
+      const sx=x0+mw+g,aw=x0+half-sx;
+      let sh=(H-(2-1)*g)/2-capH,sw=sh*3/4;if(sw>aw){sw=aw;sh=sw*4/3}
+      for(let k=0;k<subs.length;k++){const it=subs[k],sy=y0+k*(sh+capH+g);
+        drawPhoto(x,P(it.id)?await loadImg(P(it.id).url):null,sx,sy,sw,sh,it.fr,8);
+        text(x,it.lab+(it.txt?' · '+it.txt:''),sx,sy+sh+24,15,{w:700,max:sw})}
     }
-    x.save();x.shadowColor='rgba(60,40,30,.08)';x.shadowBlur=16;rr(px,x,top,PW,bottom-top,14);x.fillStyle='#fff';x.fill();x.restore();
-    let y=top+42;const iw=PW-56;
-    for(const [k,v] of lookRows(l)){text(x,k,px+28,y,14,{w:700,color:C.acc});y=wrap(x,v,px+28,y+27,19,iw,k==='컨셉 · 요청'?2:1,{w:500})+10;if(y>bottom-80)break}
-    if(l.memo&&y<bottom-60){text(x,'★ 꼭 찍어주세요',px+28,y,14,{w:700,color:C.acc});wrap(x,l.memo,px+28,y+27,18,iw,Math.max(1,Math.floor((bottom-y-40)/26)),{w:500,lh:1.4})}
-    if(!lookRows(l).length&&!l.memo)wrap(x,'촬영 컨셉에서 드레스·헤어 설명과 요청을 적으면 여기에 나와요',px+28,y,17,iw,3,{w:500,color:C.mute});
+    const bh=[cap('bHair'),cap('bHair2')].filter(it=>P(it.id));
+    await side(M,'신부',cap('dress'),bh.length?bh:[cap('bHair')]);
+    await side(M+half+gap,'신랑',cap('groom'),[cap('gHair')]);
   }else if(pg.type==='hm2'){frame(x,pg,n,total);await drawHM2(x)}
   else if(pg.type==='mk2'){frame(x,pg,n,total);await drawMk2(x)}
   else if(pg.type==='pref'){frame(x,pg,n,total);await drawPref(x,pg)}
