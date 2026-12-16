@@ -695,11 +695,12 @@ function renderLooks(){
 /* ---------- 헤메 · 헤어변형 · 꼭 찍고 싶은 컷 (plan) ---------- */
 const newPref=()=>({good:[],bad:[],like:'',hate:''});
 function planDefault(){return {shop:'꼼나나',makeup:newPref(),mkg:newPref(),hair:newPref(),hv:[],must:[]}}
-function normPlan(v){const d=planDefault();v=v&&typeof v==='object'?v:{};
+function normPlan(v){const d=planDefault();v=v&&typeof v==='object'?JSON.parse(JSON.stringify(v)):{};
   const pref=x=>({good:Array.isArray(x?.good)?x.good:[],bad:Array.isArray(x?.bad)?x.bad:[],like:String(x?.like||''),hate:String(x?.hate||'')});
   return {shop:typeof v.shop==='string'?v.shop:d.shop,makeup:pref(v.makeup),mkg:pref(v.mkg),hair:pref(v.hair),hv:Array.isArray(v.hv)?v.hv:[],must:Array.isArray(v.must)?v.must:[]}}
 S.plan=planDefault();
-function savePlan(){if(db)db.doc('meta/plan').set(JSON.parse(JSON.stringify(S.plan))).catch(()=>toast('저장에 실패했어요'))}
+let planSent='';
+function savePlan(){const j=JSON.stringify(S.plan);planSent=j;if(db)db.doc('meta/plan').set(JSON.parse(j)).catch(()=>toast('저장에 실패했어요'))}
 function planRefs(){const p=S.plan,ids=[];
   for(const k of ['makeup','mkg','hair'])for(const g of ['good','bad'])p[k][g].forEach(it=>ids.push(it.id));
   p.hv.forEach(h=>{ids.push(h.dress);(h.hairs||[]).forEach(x=>ids.push(x))});p.must.forEach(it=>ids.push(it.id));
@@ -772,26 +773,26 @@ function planClick(e){
   const c=e.target.closest('[data-cs]');if(c){S.cs=c.dataset.cs;try{localStorage.setItem('wcs',S.cs)}catch{}render();return}
   const p=S.plan;
   const ha=e.target.closest('[data-hmadd]');
-  if(ha){const [k,g]=ha.dataset.hmadd.split(':');return openGP({title:`${k==='makeup'?WHO.bride+' 메이크업':k==='mkg'?WHO.groom+' 메이크업':'헤어'} ${g==='good'?'좋아요':'싫어요'} 사진`,multi:true,onDone:ids=>{p[k][g].push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}})}
+  if(ha){const [k,g]=ha.dataset.hmadd.split(':');return openGP({title:`${k==='makeup'?WHO.bride+' 메이크업':k==='mkg'?WHO.groom+' 메이크업':'헤어'} ${g==='good'?'좋아요':'싫어요'} 사진`,multi:true,onDone:ids=>{S.plan[k][g].push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}})}
   for(const k of ['makeup','mkg','hair'])for(const [g,a] of [['good','hmg-'],['bad','hmb-']]){
     const t=e.target.closest(`[data-${a}${k}]`);
-    if(t){const arr=p[k][g].filter(it=>P(it.id)),it=arr[+t.dataset[(a+k).replace(/-([a-z])/g,(m,x)=>x.toUpperCase())]];if(!it)return;
-      return openIED({title:g==='good'?'좋아요 사진':'싫어요 사진',id:it.id,cap:it.cap,ph:g==='good'?'예: ★ 가장 원하는 느낌':'예: 이런 과한 색조 X',onCap:v=>{it.cap=v;savePlan();renderPlanPanel()},onRemove:()=>{p[k][g]=p[k][g].filter(x=>x!==it);savePlan();dropIfOrphan(it.id);renderPlanPanel()}})}
+    if(t){const arr=p[k][g].filter(it=>P(it.id)),j=+t.dataset[(a+k).replace(/-([a-z])/g,(m,x)=>x.toUpperCase())],it=arr[+t.dataset[(a+k).replace(/-([a-z])/g,(m,x)=>x.toUpperCase())]];if(!it)return;
+      return openIED({title:g==='good'?'좋아요 사진':'싫어요 사진',id:it.id,cap:it.cap,ph:g==='good'?'예: ★ 가장 원하는 느낌':'예: 이런 과한 색조 X',onCap:v=>{const c=S.plan[k][g].filter(x=>P(x.id))[j];if(c){c.cap=v;savePlan();renderPlanPanel()}},onRemove:()=>{const c=S.plan[k][g].filter(x=>P(x.id))[j];if(!c)return;S.plan[k][g]=S.plan[k][g].filter(x=>x!==c);savePlan();dropIfOrphan(c.id);renderPlanPanel()}})}
   }
   const hs=e.target.closest('[data-hvs]');
   if(hs){const [i,slot]=hs.dataset.hvs.split(':'),h=p.hv[+i];if(!h)return;
     const cur=slot==='dress'?h.dress:(h.hairs||[])[+slot];
     if(P(cur)&&!e.target.closest('[data-hvnew]'))return openHvAct(+i,slot);
-    return openGP({title:slot==='dress'?'드레스 사진':`헤어 ${+slot+1} 사진`,kind:slot==='dress'?'드레스':'신부헤어',onDone:([id])=>{const old=slot==='dress'?h.dress:(h.hairs||[])[+slot];if(slot==='dress')h.dress=id;else{h.hairs=[...(h.hairs||['',''])];h.hairs[+slot]=id}if(h.fr)delete h.fr[slot];savePlan();dropIfOrphan(old);renderPlanPanel()}})}
+    return openGP({title:slot==='dress'?'드레스 사진':`헤어 ${+slot+1} 사진`,kind:slot==='dress'?'드레스':'신부헤어',onDone:([id])=>{const h=S.plan.hv[+i];if(!h)return;const old=slot==='dress'?h.dress:(h.hairs||[])[+slot];if(slot==='dress')h.dress=id;else{h.hairs=[...(h.hairs||['',''])];h.hairs[+slot]=id}if(h.fr)delete h.fr[slot];savePlan();dropIfOrphan(old);renderPlanPanel()}})}
   const hd=e.target.closest('[data-hvdel]');
   if(hd){const i=+hd.dataset.hvdel,h=p.hv[i];if(!h._arm){h._arm=true;renderPlanPanel();setTimeout(()=>{if(h._arm){delete h._arm;renderPlanPanel()}},2500);return}
     p.hv.splice(i,1);savePlan();[h.dress,...(h.hairs||[])].forEach(dropIfOrphan);renderPlanPanel();return}
   if(e.target.closest('[data-act=hvadd]')){p.hv.push({dress:'',dressTxt:'',hairs:['',''],hairTxt:''});savePlan();renderPlanPanel();return}
   if(e.target.closest('[data-act=hvfrom]')){const have=new Set(p.hv.map(h=>h.dress));looks().filter(l=>P(l.dress)&&!have.has(l.dress)).forEach(l=>p.hv.push({dress:l.dress,dressTxt:l.txt?.dress||l.title||'',hairs:[P(l.bHair)?l.bHair:'',''],hairTxt:l.txt?.bHair||''}));savePlan();renderPlanPanel();toast('착장의 드레스를 불러왔어요');return}
-  if(e.target.closest('[data-act=mustadd]'))return openGP({title:'꼭 찍고 싶은 컷',multi:true,onDone:ids=>{p.must.push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}});
+  if(e.target.closest('[data-act=mustadd]'))return openGP({title:'꼭 찍고 싶은 컷',multi:true,onDone:ids=>{S.plan.must.push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}});
   const mu=e.target.closest('[data-must]');
-  if(mu){const it=p.must.filter(x=>P(x.id))[+mu.dataset.must];if(!it)return;
-    return openIED({title:'꼭 찍고 싶은 컷',id:it.id,cap:it.cap,ph:'예: 베일 날리기',onCap:v=>{it.cap=v;savePlan();renderPlanPanel()},onRemove:()=>{p.must=p.must.filter(x=>x!==it);savePlan();dropIfOrphan(it.id);renderPlanPanel()}})}
+  if(mu){const mi=+mu.dataset.must,it=p.must.filter(x=>P(x.id))[mi];if(!it)return;
+    return openIED({title:'꼭 찍고 싶은 컷',id:it.id,cap:it.cap,ph:'예: 베일 날리기',onCap:v=>{const c=S.plan.must.filter(x=>P(x.id))[mi];if(c){c.cap=v;savePlan();renderPlanPanel()}},onRemove:()=>{const c=S.plan.must.filter(x=>P(x.id))[mi];if(!c)return;S.plan.must=S.plan.must.filter(x=>x!==c);savePlan();dropIfOrphan(c.id);renderPlanPanel()}})}
 }
 let hvAct=null;
 function openHvAct(i,slot){
@@ -805,7 +806,7 @@ function openHvAct(i,slot){
 function hvActClick(e){
   const {i,slot}=hvAct,h=S.plan.hv[i];if(!h){hvAct=null;return closeSheet()}
   const id=slot==='dress'?h.dress:h.hairs[+slot];
-  if(e.target.closest('[data-act=hva-adj]')){hvAct=null;return openAdj({id,fr:h.fr?.[slot],label:slot==='dress'?'드레스':'헤어 '+(+slot+1),onSave:fr=>{h.fr={...(h.fr||{}),[slot]:fr};savePlan();renderPlanPanel()}})}
+  if(e.target.closest('[data-act=hva-adj]')){hvAct=null;return openAdj({id,fr:h.fr?.[slot],label:slot==='dress'?'드레스':'헤어 '+(+slot+1),onSave:fr=>{const c=S.plan.hv[i];if(!c)return;c.fr={...(c.fr||{}),[slot]:fr};savePlan();renderPlanPanel()}})}
   if(e.target.closest('[data-act=hva-new]')){hvAct=null;closeSheet();const b=document.querySelector(`[data-hvs="${i}:${slot}"]`);if(b){b.setAttribute('data-hvnew','1');b.click();b.removeAttribute('data-hvnew')}return}
   if(e.target.closest('[data-act=hva-rm]')){hvAct=null;if(slot==='dress')h.dress='';else h.hairs[+slot]='';if(h.fr)delete h.fr[slot];savePlan();dropIfOrphan(id);closeSheet();renderPlanPanel()}
 }
@@ -1449,7 +1450,7 @@ render();
   let first=true;
   db.collection('photos').onSnapshot(snap=>{if(first&&!snap.metadata?.fromCache){first=false;setTimeout(cropAll,600)}},()=>{});
   db.doc('meta/tags').onSnapshot(s=>{if(s.exists&&Array.isArray(s.data().bg)){S.tags=s.data().bg.filter(t=>typeof t==='string');schedule();if(tm&&!document.activeElement?.dataset?.tm)renderTM()}},()=>{});
-  db.doc('meta/plan').onSnapshot(s=>{if(s.exists){S.plan=normPlan(s.data());
+  db.doc('meta/plan').onSnapshot(s=>{if(s.exists){const raw=JSON.stringify(normPlan(s.data()));if(raw===JSON.stringify(S.plan))return;S.plan=JSON.parse(raw);
     {const h=S.plan.hair;if(h.like.trim()||h.hate.trim()){const j=(x,y)=>[x,y].map(v=>v.trim()).filter(Boolean).join('\n');S.plan.makeup.like=j(S.plan.makeup.like,h.like);S.plan.makeup.hate=j(S.plan.makeup.hate,h.hate);h.like='';h.hate='';savePlan()}}
    const a=document.activeElement;if(!(a&&a.closest&&a.closest('#cpanel')))schedule()}},()=>{});
   db.doc('meta/info').onSnapshot(s=>{if(s.exists){S.info={...S.info,...s.data()};schedule()}},()=>{});
