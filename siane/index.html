@@ -173,6 +173,9 @@ main{padding-bottom:180px}
 .shots .cut.bad{outline:3px solid var(--ink);outline-offset:-3px}
 .hvprev{width:min(60%,220px);aspect-ratio:3/4;margin:0 auto 14px;border-radius:12px;overflow:hidden;background:var(--soft)}
 .hvprev img{width:100%;height:100%;object-fit:cover;display:block}
+.hvb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;margin-top:10px;align-items:start}
+.shots.wrap{flex-wrap:wrap;overflow:visible}
+.hvrow.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hvrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .mustg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:10px}
 #cpanel .tile .tg{max-width:calc(100% - 12px)}
@@ -695,16 +698,16 @@ function renderLooks(){
 
 /* ---------- 헤메 · 헤어변형 · 꼭 찍고 싶은 컷 (plan) ---------- */
 const newPref=()=>({good:[],bad:[],like:'',hate:''});
-function planDefault(){return {shop:'꼼나나',makeup:newPref(),mkg:newPref(),hair:newPref(),hv:[],must:[]}}
+function planDefault(){return {shop:'꼼나나',makeup:newPref(),mkg:newPref(),hair:newPref(),hv:[],gv:[],must:[]}}
 function normPlan(v){const d=planDefault();v=v&&typeof v==='object'?JSON.parse(JSON.stringify(v)):{};
   const pref=x=>({good:Array.isArray(x?.good)?x.good:[],bad:Array.isArray(x?.bad)?x.bad:[],like:String(x?.like||''),hate:String(x?.hate||'')});
-  return {shop:typeof v.shop==='string'?v.shop:d.shop,makeup:pref(v.makeup),mkg:pref(v.mkg),hair:pref(v.hair),hv:Array.isArray(v.hv)?v.hv:[],must:Array.isArray(v.must)?v.must:[]}}
+  return {shop:typeof v.shop==='string'?v.shop:d.shop,makeup:pref(v.makeup),mkg:pref(v.mkg),hair:pref(v.hair),hv:(Array.isArray(v.hv)?v.hv:[]).map(h=>{const o={...h};if(!Array.isArray(o.hl))o.hl=(o.hairs||[]).filter(Boolean).map(id=>({id,cap:''}));if(o.comment==null)o.comment=o.hairTxt||'';delete o.hairs;delete o.hairTxt;return o}),gv:Array.isArray(v.gv)?v.gv:[],must:Array.isArray(v.must)?v.must:[]}}
 S.plan=planDefault();
 let planSent='';
 function savePlan(){const j=JSON.stringify(S.plan);planSent=j;if(db)db.doc('meta/plan').set(JSON.parse(j)).catch(()=>toast('저장에 실패했어요'))}
 function planRefs(){const p=S.plan,ids=[];
   for(const k of ['makeup','mkg','hair'])for(const g of ['good','bad'])p[k][g].forEach(it=>ids.push(it.id));
-  p.hv.forEach(h=>{ids.push(h.dress);(h.hairs||[]).forEach(x=>ids.push(x))});p.must.forEach(it=>ids.push(it.id));
+  p.hv.forEach(h=>{ids.push(h.dress);(h.hl||[]).forEach(x=>ids.push(x.id))});p.gv.forEach(g=>{ids.push(g.outfit,g.hair)});p.must.forEach(it=>ids.push(it.id));
   return new Set(ids.filter(Boolean))}
 
 /* 범용 사진 고르기: 앨범 또는 사진보관함 */
@@ -759,12 +762,19 @@ function renderPlanPanel(){
     <div class="look"><h3 class="pt">${WHO.bride} <em>신부 · 메이크업 + 헤어</em></h3>${pics('makeup','메이크업')}${pics('hair','헤어')}${txt('makeup','예: 하이라이트 + 피부 은은하게 광\n애교살 꼭 만들어주세요\n잔머리 자연스럽게','예: 핑크핑크한 메이크업 X\n아이라인 너무 두껍게 X')}</div>
     <div class="look"><h3 class="pt">${WHO.groom} <em>신랑 · 헤어</em></h3>${pics('mkg','헤어')}${txt('mkg','예: 이마 살짝 보이게\n자연스러운 볼륨','예: 너무 딱 붙는 머리 X')}</div>`;
   }else if(cs==='hv'){
-    cp.innerHTML=`<p class="hint">드레스마다 어울리는 헤어를 2개씩 정해요. 시안에는 한 장에 4벌씩 나와요.</p>
-    ${p.hv.map((h,i)=>`<div class="look hv" data-hv="${i}"><div class="lh"><span class="num">${i+1}</span><input data-pk="hv.${i}.dressTxt" value="${esc(h.dressTxt||'')}" placeholder="드레스 이름 (예: 슬림드레스)"><button class="icon" data-hvdel="${i}" aria-label="삭제">${h._arm?'<b style="font-size:13px">삭제?</b>':'✕'}</button></div>
-      <div class="hvrow"><div class="slotw"><button class="slot" data-hvs="${i}:dress"><span class="ph${P(h.dress)?' on':''}">${imgF(h.dress,h.fr?.dress)||'+'}</span><span>드레스</span></button></div>
-      ${[0,1].map(j=>`<div class="slotw"><button class="slot" data-hvs="${i}:${j}"><span class="ph${P(h.hairs?.[j])?' on':''}">${imgF(h.hairs?.[j],h.fr?.[j])||'+'}</span><span>헤어 ${j+1}</span></button></div>`).join('')}</div>
-      <input data-pk="hv.${i}.hairTxt" value="${esc(h.hairTxt||'')}" placeholder="헤어 이름 (예: 러블리 똥머리)" style="margin-top:8px"></div>`).join('')}
-    <div class="newlook"><button class="chip" data-act="hvadd">+ 드레스 추가</button>${looks().some(l=>P(l.dress))?'<button class="chip" data-act="hvfrom">착장에서 드레스 불러오기</button>':''}</div>`;
+    const del=h=>h._arm?'<b style="font-size:13px">삭제?</b>':'✕';
+    const card=(h,i)=>`<div class="look hv"><div class="lh"><span class="num">${i+1}</span><input data-pk="hv.${i}.dressTxt" value="${esc(h.dressTxt||'')}" placeholder="드레스 이름 (예: 슬림드레스)"><button class="icon" data-hvdel="${i}" aria-label="삭제">${del(h)}</button></div>
+      <div class="hvb"><div class="slotw"><button class="slot" data-hvs="hv:${i}:dress"><span class="ph${P(h.dress)?' on':''}">${imgF(h.dress,h.fr?.dress)||'+'}</span><span>드레스</span></button></div>
+      <div><div class="lab" style="margin-top:0">헤어 <em>여러 개 · 누르면 메모</em></div><div class="shots wrap">${h.hl.filter(it=>P(it.id)).map((it,j)=>`<button class="s cut" data-hvhi="${i}:${j}">${img(it.id)}${it.cap?'<i>메모</i>':''}</button>`).join('')}<button class="s plus" data-hvh="${i}" aria-label="헤어 사진 추가">+</button></div></div></div>
+      <div class="lab">코멘트 <em>시안 아래쪽에 들어가요</em></div><textarea data-pk="hv.${i}.comment" placeholder="예: 1번 머리 제일 원해요 / 잔머리 자연스럽게 빼주세요">${esc(h.comment||'')}</textarea></div>`;
+    const gcard=(g,i)=>`<div class="look hv"><div class="lh"><span class="num">${i+1}</span><input data-pk="gv.${i}.outfitTxt" value="${esc(g.outfitTxt||'')}" placeholder="의상 이름 (예: 블랙 턱시도)"><button class="icon" data-gvdel="${i}" aria-label="삭제">${del(g)}</button></div>
+      <div class="hvrow g2">${[['outfit','의상'],['hair','헤어']].map(([k,lab])=>`<div class="slotw"><button class="slot" data-hvs="gv:${i}:${k}"><span class="ph${P(g[k])?' on':''}">${imgF(g[k],g.fr?.[k])||'+'}</span><span>${lab}</span></button></div>`).join('')}</div>
+      <input data-pk="gv.${i}.hairTxt" value="${esc(g.hairTxt||'')}" placeholder="헤어 이름 (예: 내린머리)" style="margin-top:8px">
+      <div class="lab">코멘트</div><textarea data-pk="gv.${i}.comment" placeholder="예: 이마 살짝 보이게 해주세요">${esc(g.comment||'')}</textarea></div>`;
+    cp.innerHTML=`<h3 class="sech">신부 <em>드레스 한 벌에 슬라이드 한 장 · 헤어는 여러 개 넣을 수 있어요</em></h3>${p.hv.map(card).join('')}
+    <div class="newlook"><button class="chip" data-act="hvadd">+ 드레스 추가</button>${looks().some(l=>P(l.dress))?'<button class="chip" data-act="hvfrom">착장에서 드레스 불러오기</button>':''}</div>
+    <h3 class="sech">신랑 <em>의상 한 벌에 슬라이드 한 장 (보통 2벌)</em></h3>${p.gv.map(gcard).join('')}
+    <div class="newlook"><button class="chip" data-act="gvadd">+ 신랑 의상 추가</button></div>`;
   }else{
     cp.innerHTML=`<p class="hint">시안의 ‘꼭 찍고 싶은 컷’ 페이지에 한 장에 8장씩 들어가요. 사진을 누르면 메모를 달거나 뺄 수 있어요.</p>
     <div class="mustg">${p.must.filter(it=>P(it.id)).map((it,i)=>`<button class="tile" data-must="${i}"><img src="${esc(P(it.id).url)}" alt="" loading="lazy">${it.cap?`<span class="tg">${esc(it.cap)}</span>`:''}<span class="no">${i+1}</span></button>`).join('')}<button class="tile upl" data-act="mustadd"><span>+<br>사진 추가</span></button></div>`;
@@ -781,35 +791,42 @@ function planClick(e){
       return openIED({title:g==='good'?'좋아요 사진':'싫어요 사진',id:it.id,cap:it.cap,ph:g==='good'?'예: ★ 가장 원하는 느낌':'예: 이런 과한 색조 X',onCap:v=>{const c=S.plan[k][g].filter(x=>P(x.id))[j];if(c){c.cap=v;savePlan();renderPlanPanel()}},onRemove:()=>{const c=S.plan[k][g].filter(x=>P(x.id))[j];if(!c)return;S.plan[k][g]=S.plan[k][g].filter(x=>x!==c);savePlan();dropIfOrphan(c.id);renderPlanPanel()}})}
   }
   const hs=e.target.closest('[data-hvs]');
-  if(hs){const [i,slot]=hs.dataset.hvs.split(':'),h=p.hv[+i];if(!h)return;
-    const cur=slot==='dress'?h.dress:(h.hairs||[])[+slot];
-    if(P(cur)&&!e.target.closest('[data-hvnew]'))return openHvAct(+i,slot);
-    return openGP({title:slot==='dress'?'드레스 사진':`헤어 ${+slot+1} 사진`,kind:slot==='dress'?'드레스':'신부헤어',onDone:([id])=>{const h=S.plan.hv[+i];if(!h)return;const old=slot==='dress'?h.dress:(h.hairs||[])[+slot];if(slot==='dress')h.dress=id;else{h.hairs=[...(h.hairs||['',''])];h.hairs[+slot]=id}if(h.fr)delete h.fr[slot];savePlan();dropIfOrphan(old);renderPlanPanel()}})}
-  const hd=e.target.closest('[data-hvdel]');
-  if(hd){const i=+hd.dataset.hvdel,h=p.hv[i];if(!h._arm){h._arm=true;renderPlanPanel();setTimeout(()=>{if(h._arm){delete h._arm;renderPlanPanel()}},2500);return}
-    p.hv.splice(i,1);savePlan();[h.dress,...(h.hairs||[])].forEach(dropIfOrphan);renderPlanPanel();return}
-  if(e.target.closest('[data-act=hvadd]')){p.hv.push({dress:'',dressTxt:'',hairs:['',''],hairTxt:''});savePlan();renderPlanPanel();return}
-  if(e.target.closest('[data-act=hvfrom]')){const have=new Set(p.hv.map(h=>h.dress));looks().filter(l=>P(l.dress)&&!have.has(l.dress)).forEach(l=>p.hv.push({dress:l.dress,dressTxt:l.txt?.dress||l.title||'',hairs:[P(l.bHair)?l.bHair:'',P(l.bHair2)?l.bHair2:''],hairTxt:[l.txt?.bHair,l.txt?.bHair2].filter(Boolean).join(' / ')}));savePlan();renderPlanPanel();toast('착장의 드레스를 불러왔어요');return}
+  if(hs){const [L,i,slot]=hs.dataset.hvs.split(':'),h=p[L][+i];if(!h)return;
+    if(P(h[slot])&&!e.target.closest('[data-hvnew]'))return openHvAct(L,+i,slot);
+    return openGP({title:HVLAB[slot]+' 사진',kind:slot==='dress'?'드레스':slot==='outfit'?'신랑예복':'신랑헤어',onDone:([id])=>{const c=S.plan[L][+i];if(!c)return;const old=c[slot];c[slot]=id;if(c.fr)delete c.fr[slot];savePlan();dropIfOrphan(old);renderPlanPanel()}})}
+  const hh=e.target.closest('[data-hvh]');
+  if(hh){const i=+hh.dataset.hvh;return openGP({title:'헤어 사진',kind:'신부헤어',multi:true,onDone:ids=>{const c=S.plan.hv[i];if(!c)return;c.hl.push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}})}
+  const hi=e.target.closest('[data-hvhi]');
+  if(hi){const [i,j]=hi.dataset.hvhi.split(':').map(Number),get=()=>(S.plan.hv[i]?.hl||[]).filter(x=>P(x.id))[j],it=get();if(!it)return;
+    return openIED({title:`헤어 ${j+1}`,id:it.id,cap:it.cap,ph:'예: 러블리 똥머리',onCap:v=>{const c=get();if(c){c.cap=v;savePlan();renderPlanPanel()}},onRemove:()=>{const c=get(),h=S.plan.hv[i];if(!c||!h)return;h.hl=h.hl.filter(x=>x!==c);savePlan();dropIfOrphan(c.id);renderPlanPanel()}})}
+  const hd=e.target.closest('[data-hvdel],[data-gvdel]');
+  if(hd){const L=hd.dataset.hvdel!=null?'hv':'gv',i=+(hd.dataset.hvdel??hd.dataset.gvdel),h=p[L][i];if(!h)return;
+    if(!h._arm){h._arm=true;renderPlanPanel();setTimeout(()=>{const c=S.plan[L][i];if(c&&c._arm){delete c._arm;renderPlanPanel()}},2500);return}
+    S.plan[L].splice(i,1);savePlan();[h.dress,h.outfit,h.hair,...(h.hl||[]).map(x=>x.id)].forEach(dropIfOrphan);renderPlanPanel();return}
+  if(e.target.closest('[data-act=hvadd]')){S.plan.hv.push({dress:'',dressTxt:'',hl:[],comment:''});savePlan();renderPlanPanel();return}
+  if(e.target.closest('[data-act=gvadd]')){S.plan.gv.push({outfit:'',outfitTxt:'',hair:'',hairTxt:'',comment:''});savePlan();renderPlanPanel();return}
+  if(e.target.closest('[data-act=hvfrom]')){const have=new Set(S.plan.hv.map(h=>h.dress));looks().filter(l=>P(l.dress)&&!have.has(l.dress)).forEach(l=>S.plan.hv.push({dress:l.dress,dressTxt:l.txt?.dress||l.title||'',hl:[['bHair',l.bHair],['bHair2',l.bHair2]].filter(([,id])=>P(id)).map(([f,id])=>({id,cap:l.txt?.[f]||''})),comment:''}));savePlan();renderPlanPanel();toast('착장의 드레스를 불러왔어요');return}
   if(e.target.closest('[data-act=mustadd]'))return openGP({title:'꼭 찍고 싶은 컷',multi:true,onDone:ids=>{S.plan.must.push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}});
   const mu=e.target.closest('[data-must]');
   if(mu){const mi=+mu.dataset.must,it=p.must.filter(x=>P(x.id))[mi];if(!it)return;
     return openIED({title:'꼭 찍고 싶은 컷',id:it.id,cap:it.cap,ph:'예: 베일 날리기',onCap:v=>{const c=S.plan.must.filter(x=>P(x.id))[mi];if(c){c.cap=v;savePlan();renderPlanPanel()}},onRemove:()=>{const c=S.plan.must.filter(x=>P(x.id))[mi];if(!c)return;S.plan.must=S.plan.must.filter(x=>x!==c);savePlan();dropIfOrphan(c.id);renderPlanPanel()}})}
 }
 let hvAct=null;
-function openHvAct(i,slot){
-  const h=S.plan.hv[i],id=slot==='dress'?h.dress:h.hairs[+slot];hvAct={i,slot};
-  $('#panel').innerHTML=`<div class="grab"></div><div class="ph-top"><h3>${slot==='dress'?'드레스':'헤어 '+(+slot+1)} 사진</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
+const HVLAB={dress:'드레스',outfit:'신랑 의상',hair:'신랑 헤어'};
+function openHvAct(L,i,slot){
+  const h=S.plan[L][i],id=h[slot];hvAct={L,i,slot};
+  $('#panel').innerHTML=`<div class="grab"></div><div class="ph-top"><h3>${HVLAB[slot]} 사진</h3><button class="icon" data-act="close" aria-label="닫기">✕</button></div>
   <div class="hvprev">${imgF(id,h.fr?.[slot])}</div>
   <div class="srcs"><button class="src" data-act="hva-adj"><b>크기 · 위치 조정</b><span>확대·축소하고 끌어서 시안에 보일 부분을 맞춰요</span></button>
   <button class="src" data-act="hva-new"><b>사진 바꾸기</b><span>앨범이나 사진보관함에서 다시 골라요</span></button></div>
   <div class="acts"><button class="ghost danger" data-act="hva-rm">이 사진 빼기</button></div>`;$('#sheet').hidden=false;
 }
 function hvActClick(e){
-  const {i,slot}=hvAct,h=S.plan.hv[i];if(!h){hvAct=null;return closeSheet()}
-  const id=slot==='dress'?h.dress:h.hairs[+slot];
-  if(e.target.closest('[data-act=hva-adj]')){hvAct=null;return openAdj({id,fr:h.fr?.[slot],label:slot==='dress'?'드레스':'헤어 '+(+slot+1),onSave:fr=>{const c=S.plan.hv[i];if(!c)return;c.fr={...(c.fr||{}),[slot]:fr};savePlan();renderPlanPanel()}})}
-  if(e.target.closest('[data-act=hva-new]')){hvAct=null;closeSheet();const b=document.querySelector(`[data-hvs="${i}:${slot}"]`);if(b){b.setAttribute('data-hvnew','1');b.click();b.removeAttribute('data-hvnew')}return}
-  if(e.target.closest('[data-act=hva-rm]')){hvAct=null;if(slot==='dress')h.dress='';else h.hairs[+slot]='';if(h.fr)delete h.fr[slot];savePlan();dropIfOrphan(id);closeSheet();renderPlanPanel()}
+  const {L,i,slot}=hvAct,h=S.plan[L][i];if(!h){hvAct=null;return closeSheet()}
+  const id=h[slot];
+  if(e.target.closest('[data-act=hva-adj]')){hvAct=null;return openAdj({id,fr:h.fr?.[slot],label:HVLAB[slot],onSave:fr=>{const c=S.plan[L][i];if(!c)return;c.fr={...(c.fr||{}),[slot]:fr};savePlan();renderPlanPanel()}})}
+  if(e.target.closest('[data-act=hva-new]')){hvAct=null;closeSheet();const b=document.querySelector(`[data-hvs="${L}:${i}:${slot}"]`);if(b){b.setAttribute('data-hvnew','1');b.click();b.removeAttribute('data-hvnew')}return}
+  if(e.target.closest('[data-act=hva-rm]')){hvAct=null;h[slot]='';if(h.fr)delete h.fr[slot];savePlan();dropIfOrphan(id);closeSheet();renderPlanPanel()}
 }
 function planChange(e){const k=e.target.dataset.pk;if(!k)return;const path=k.split('.');let o=S.plan;for(let i=0;i<path.length-1;i++){o=o[isNaN(path[i])?path[i]:+path[i]];if(!o)return}o[path.at(-1)]=e.target.value;savePlan()}
 
@@ -964,8 +981,8 @@ async function photoGrid(c,items,x0,x1,top,bottom,cols=4,rows=2){
     drawPhoto(c,p?await loadImg(p.url):null,x,y,w,h,it.fr,8);
     if(it.cap)text(c,it.cap,x,y+h+22,14,{w:700,max:w})}
 }
-const DECK_SEC=[['looks','희망 구성'],['bg','배경별 사진'],['hv','헤어 변형'],['cover','표지'],['must','꼭 찍고 싶은 컷'],['cuts','착장별 컷']];
-const SEC_OFF_DEF=['cover','cuts','must'];
+const DECK_SEC=[['hv','헤어 변형 · 신부'],['gv','헤어 변형 · 신랑'],['bg','배경별 사진'],['looks','희망 구성 (착장)'],['cover','표지'],['must','꼭 찍고 싶은 컷'],['cuts','착장별 컷']];
+const SEC_OFF_DEF=['cover','cuts','must','looks'];
 const secOn=k=>SEC_OFF_DEF.includes(k)?(S.info.deckOn||[]).includes(k):!(S.info.deckOff||[]).includes(k);
 function deckPlan(){
   const ls=looks(),lib=photos(),i=S.info,pages=[];
@@ -978,6 +995,10 @@ function deckPlan(){
   });
   const must=S.plan.must.filter(it=>P(it.id)),mp=Math.ceil(must.length/8);
   if(secOn('must'))for(let k=0;k<must.length;k+=8)pages.push({type:'grid8',eyebrow:'Must-have shots',title:'꼭 찍고 싶은 컷',sub:`Must-have Shots  ${k/8+1}/${mp}`,items:must.slice(k,k+8)});
+  const hvB=S.plan.hv.filter(h=>P(h.dress)||h.hl.some(x=>P(x.id))||h.dressTxt);
+  if(secOn('hv'))hvB.forEach((h,k)=>pages.push({type:'hvb',h,eyebrow:`Hair variation · Bride ${String(k+1).padStart(2,'0')}`,title:`헤어 변형 · 신부 ${k+1}. ${h.dressTxt||'드레스'}`,sub:'드레스마다 원하는 헤어를 모아 왔어요'}));
+  const gvs=S.plan.gv.filter(g=>P(g.outfit)||P(g.hair)||g.outfitTxt);
+  if(secOn('gv'))gvs.forEach((g,k)=>pages.push({type:'gvb',g,eyebrow:`Hair variation · Groom ${String(k+1).padStart(2,'0')}`,title:`헤어 변형 · 신랑 ${k+1}. ${g.outfitTxt||'의상'}`,sub:'신랑은 의상을 한 번 바꿔요'}));
   const inc=lib.filter(p=>!p.deckOff),poff=new Set(i.placeOff||[]);
   const groups=secOn('bg')?[...tagList().map(t=>[t,inc.filter(p=>p.bg===t)]),['기타',inc.filter(p=>!p.bg)]].filter(g=>g[1].length&&!poff.has(g[0])):[];
   for(const [t,ps] of groups){
@@ -985,8 +1006,6 @@ function deckPlan(){
     const sub=[i.mood&&`원하는 느낌: ${i.mood}`,used.join(', '),'사진은 포즈 참고용이에요'].filter(Boolean).join('   |   ');
     for(let k=0;k<ps.length;k+=8)pages.push({type:'grid8',eyebrow:'Pose by space',title:`배경 · ${t}${k?' (계속)':''}`,sub,items:ps.slice(k,k+8).map(p=>({id:p.id,cap:p.memo||''}))});
   }
-  const hv=S.plan.hv.filter(h=>P(h.dress)||(h.hairs||[]).some(P)||h.dressTxt);
-  if(secOn('hv'))for(let k=0;k<hv.length;k+=4)pages.push({type:'hv',eyebrow:'Hair variation',title:`헤어 변형${k?' (계속)':''}`,sub:'드레스마다 헤어를 정해서 가져왔어요',items:hv.slice(k,k+4)});
   const hasPref=k=>{const r=S.plan[k];return r.good.some(it=>P(it.id))||r.bad.some(it=>P(it.id))||r.like.trim()||r.hate.trim()};
   const shop=S.plan.shop?` · ${S.plan.shop}`:'';
   if(false&&(hasPref('makeup')||hasPref('mkg')||hasPref('hair')))pages.push({type:'hm2',eyebrow:'Hair & Makeup',title:`${S.plan.shop?S.plan.shop+' ':''}헤메 시안`,sub:'신부는 메이크업 · 헤어, 신랑은 헤어예요   |   체크는 꼭 해주시고, 주의는 피해주세요'});
@@ -1088,6 +1107,34 @@ async function drawMk2(x){
       by+=bh+14}
   }
 }
+function commentBox(x,by,bh,t){
+  rr(M,x,by,DW-2*M,bh,12);x.fillStyle='#fff';x.fill();x.lineWidth=1.5;x.strokeStyle='#d9cdc8';x.stroke();
+  text(x,'코멘트',M+20,by+32,16,{w:800,color:C.acc});
+  if(String(t||'').trim())wrap(x,t,M+100,by+32,17,DW-2*M-130,Math.max(1,Math.floor((bh-20)/25)),{w:500,lh:1.45});
+  else text(x,'—',M+100,by+32,17,{w:500,color:C.mute});
+}
+async function drawHVB(x,h){
+  const top=M+150,cb=104,ph=DH-96-cb-18-top,capH=30,mh=ph-capH,mw=mh*3/4;
+  drawPhoto(x,P(h.dress)?await loadImg(P(h.dress).url):null,M,top,mw,mh,h.fr?.dress,10);
+  text(x,'드레스'+(h.dressTxt?' · '+h.dressTxt:''),M,top+mh+24,17,{w:700,max:mw});
+  const hs=h.hl.filter(it=>P(it.id)).slice(0,8),gx=M+mw+32,aw=DW-M-gx;
+  x.fillStyle=C.line;x.fillRect(gx-16,top,1.5,ph);
+  if(hs.length){const n=hs.length,rows=n>4?2:1,cols=Math.ceil(n/rows),g=16;
+    let ch=(ph-(rows-1)*g)/rows-capH,cw=ch*3/4;if(cols*cw+(cols-1)*g>aw){cw=(aw-(cols-1)*g)/cols;ch=cw*4/3}
+    for(let k=0;k<n;k++){const it=hs[k],cx=gx+(k%cols)*(cw+g),cy=top+Math.floor(k/cols)*(ch+capH+g);
+      drawPhoto(x,await loadImg(P(it.id).url),cx,cy,cw,ch,null,8);text(x,`헤어 ${k+1}`+(it.cap?' · '+it.cap:''),cx,cy+ch+22,15,{w:700,max:cw})}}
+  else text(x,'헤어 사진을 넣으면 여기에 나와요',gx+10,top+40,17,{w:500,color:C.mute});
+  commentBox(x,DH-96-cb,cb,h.comment);
+}
+async function drawGVB(x,g){
+  const top=M+150,cb=104,ph=DH-96-cb-18-top,capH=30,mh=ph-capH,mw=mh*3/4,gap=40;
+  const tw=mw*2+gap,x0=M+(DW-2*M-tw)/2;
+  drawPhoto(x,P(g.outfit)?await loadImg(P(g.outfit).url):null,x0,top,mw,mh,g.fr?.outfit,10);
+  text(x,'의상'+(g.outfitTxt?' · '+g.outfitTxt:''),x0,top+mh+24,17,{w:700,max:mw});
+  drawPhoto(x,P(g.hair)?await loadImg(P(g.hair).url):null,x0+mw+gap,top,mw,mh,g.fr?.hair,10);
+  text(x,'헤어'+(g.hairTxt?' · '+g.hairTxt:''),x0+mw+gap,top+mh+24,17,{w:700,max:mw});
+  commentBox(x,DH-96-cb,cb,g.comment);
+}
 async function drawHV(x,pg){
   const cols=4,gap=22,cw=(DW-2*M-gap*(cols-1))/cols,top=M+150;
   for(let k=0;k<pg.items.length;k++){const h=pg.items[k],cx=M+k*(cw+gap);
@@ -1144,7 +1191,9 @@ async function drawPage(pg,n,total){
     const bh=[cap('bHair'),cap('bHair2')].filter(it=>P(it.id));
     await side(M,'신부',cap('dress'),bh.length?bh:[cap('bHair')]);
     await side(M+half+gap,'신랑',cap('groom'),[cap('gHair')]);
-  }else if(pg.type==='hm2'){frame(x,pg,n,total);await drawHM2(x)}
+  }else if(pg.type==='hvb'){frame(x,pg,n,total);await drawHVB(x,pg.h)}
+  else if(pg.type==='gvb'){frame(x,pg,n,total);await drawGVB(x,pg.g)}
+  else if(pg.type==='hm2'){frame(x,pg,n,total);await drawHM2(x)}
   else if(pg.type==='mk2'){frame(x,pg,n,total);await drawMk2(x)}
   else if(pg.type==='pref'){frame(x,pg,n,total);await drawPref(x,pg)}
   else if(pg.type==='hv'){frame(x,pg,n,total);await drawHV(x,pg)}
