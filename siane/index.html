@@ -175,6 +175,7 @@ main{padding-bottom:180px}
 .hvprev img{width:100%;height:100%;object-fit:cover;display:block}
 .hvb1{width:min(40%,150px)}
 .hsg{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.hsh .mv{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;font-size:15px;color:var(--ink)}.hsh .mv:disabled{opacity:.3}
 .hsh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.hsh b{flex:none;font-size:14px}.hsh input{flex:1;padding:8px 10px}
 .hvb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;margin-top:10px;align-items:start}
 .shots.wrap{flex-wrap:wrap;overflow:visible}
@@ -768,7 +769,7 @@ function renderPlanPanel(){
     const del=h=>h._arm?'<b style="font-size:13px">삭제?</b>':'✕';
     const card=(h,i)=>`<div class="look hv"><div class="lh"><span class="num">${i+1}</span><input data-pk="hv.${i}.dressTxt" value="${esc(h.dressTxt||'')}" placeholder="드레스 이름 (예: 슬림드레스)"><button class="icon" data-hvdel="${i}" aria-label="삭제">${del(h)}</button></div>
       <div class="hvb1"><div class="slotw"><button class="slot" data-hvs="hv:${i}:dress"><span class="ph${P(h.dress)?' on':''}">${imgF(h.dress,h.fr?.dress)||'+'}</span><span>드레스</span></button></div></div>
-      ${h.hs.map((g,j)=>`<div class="hsg"><div class="hsh"><b>헤어 ${j+1}</b><input data-pk="hv.${i}.hs.${j}.name" value="${esc(g.name)}" placeholder="헤어 이름 (예: 웨이브, 반묶음)"><button class="icon" data-hsdel="${i}:${j}" aria-label="헤어 삭제">${g._arm?'<b style="font-size:13px">삭제?</b>':'✕'}</button></div>
+      ${h.hs.map((g,j)=>`<div class="hsg"><div class="hsh"><b>헤어 ${j+1}</b><input data-pk="hv.${i}.hs.${j}.name" value="${esc(g.name)}" placeholder="헤어 이름 (예: 웨이브, 반묶음)">${h.hs.length>1?`<button class="icon mv" data-hsmv="${i}:${j}:-1" aria-label="위로"${j?'':' disabled'}>↑</button><button class="icon mv" data-hsmv="${i}:${j}:1" aria-label="아래로"${j<h.hs.length-1?'':' disabled'}>↓</button>`:''}<button class="icon" data-hsdel="${i}:${j}" aria-label="헤어 삭제">${g._arm?'<b style="font-size:13px">삭제?</b>':'✕'}</button></div>
         <div class="shots wrap">${g.imgs.filter(it=>P(it.id)).map((it,k)=>`<button class="s cut" data-hsi="${i}:${j}:${k}">${img(it.id)}${it.cap?'<i>메모</i>':''}</button>`).join('')}<button class="s plus" data-hsimg="${i}:${j}" aria-label="헤어 사진 추가">+</button></div>
         <textarea data-pk="hv.${i}.hs.${j}.comment" placeholder="헤어 ${j+1} 코멘트 (예: 잔머리 자연스럽게)" style="margin-top:8px;min-height:56px">${esc(g.comment)}</textarea></div>`).join('')}
       <div class="newlook" style="margin-top:10px"><button class="chip" data-hsadd="${i}">+ 헤어 추가</button></div></div>`;
@@ -806,6 +807,8 @@ function planClick(e){
   const hsx=e.target.closest('[data-hsi]');
   if(hsx){const [i,j,k]=hsx.dataset.hsi.split(':').map(Number),get=()=>(S.plan.hv[i]?.hs[j]?.imgs||[]).filter(x=>P(x.id))[k],it=get();if(!it)return;
     return openIED({title:`헤어 ${j+1} 사진`,id:it.id,cap:it.cap,ph:'예: 앞머리 이렇게',onCap:v=>{const c=get();if(c){c.cap=v;savePlan();renderPlanPanel()}},onRemove:()=>{const c=get(),g=S.plan.hv[i]?.hs[j];if(!c||!g)return;g.imgs=g.imgs.filter(x=>x!==c);savePlan();dropIfOrphan(c.id);renderPlanPanel()}})}
+  const hsm=e.target.closest('[data-hsmv]');
+  if(hsm){const [i,j,d]=hsm.dataset.hsmv.split(':').map(Number),h=S.plan.hv[i],t=j+d;if(!h||t<0||t>=h.hs.length)return;[h.hs[j],h.hs[t]]=[h.hs[t],h.hs[j]];savePlan();renderPlanPanel();return}
   const hsd=e.target.closest('[data-hsdel]');
   if(hsd){const [i,j]=hsd.dataset.hsdel.split(':').map(Number),h=S.plan.hv[i],g=h?.hs[j];if(!g)return;
     if(!g._arm){g._arm=true;renderPlanPanel();setTimeout(()=>{const c=S.plan.hv[i]?.hs[j];if(c&&c._arm){delete c._arm;renderPlanPanel()}},2500);return}
