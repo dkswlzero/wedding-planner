@@ -981,24 +981,25 @@ async function photoGrid(c,items,x0,x1,top,bottom,cols=4,rows=2){
     drawPhoto(c,p?await loadImg(p.url):null,x,y,w,h,it.fr,8);
     if(it.cap)text(c,it.cap,x,y+h+22,14,{w:700,max:w})}
 }
-const DECK_SEC=[['hv','헤어 변형 · 신부'],['gv','헤어 변형 · 신랑'],['bg','배경별 사진'],['looks','희망 구성 (착장)'],['cover','표지'],['must','꼭 찍고 싶은 컷'],['cuts','착장별 컷']];
+const DECK_SEC=[['bg','배경별 사진'],['looks','희망 구성 (착장)'],['cover','표지'],['must','꼭 찍고 싶은 컷'],['cuts','착장별 컷']];
 const SEC_OFF_DEF=['cover','cuts','must','looks'];
 const secOn=k=>SEC_OFF_DEF.includes(k)?(S.info.deckOn||[]).includes(k):!(S.info.deckOff||[]).includes(k);
 function deckPlan(){
   const ls=looks(),lib=photos(),i=S.info,pages=[];
   if(S.dk==='hm'){pages.push({type:'hm2',eyebrow:'Hair & Makeup',title:`${S.plan.shop?S.plan.shop+' ':''}헤메 시안`,sub:'신부는 메이크업 · 헤어, 신랑은 헤어예요   |   체크는 꼭 해주시고, 주의는 피해주세요'});return pages}
-  if(secOn('cover'))pages.push({type:'cover'});
+  if(S.dk!=='hv'&&secOn('cover'))pages.push({type:'cover'});
   ls.forEach((l,n)=>{
-    if(secOn('looks'))pages.push({type:'look',l,n});
+    if(S.dk!=='hv'&&secOn('looks'))pages.push({type:'look',l,n});
     const shots=(l.shots||[]).filter(P),no=String(n+1).padStart(2,'0');
-    if(secOn('cuts'))for(let k=0;k<shots.length;k+=4)pages.push({type:'grid',eyebrow:`LOOK ${no} · CUTS`,title:`${n+1}. ${l.title||'착장'} · 찍고 싶은 컷${k?' (계속)':''}`,sub:'사진 아래 메모를 참고해 주세요',note:'사진은 포즈·분위기 참고용이에요.',items:shots.slice(k,k+4).map(id=>({id,cap:l.cap?.[id]||''}))});
+    if(S.dk!=='hv'&&secOn('cuts'))for(let k=0;k<shots.length;k+=4)pages.push({type:'grid',eyebrow:`LOOK ${no} · CUTS`,title:`${n+1}. ${l.title||'착장'} · 찍고 싶은 컷${k?' (계속)':''}`,sub:'사진 아래 메모를 참고해 주세요',note:'사진은 포즈·분위기 참고용이에요.',items:shots.slice(k,k+4).map(id=>({id,cap:l.cap?.[id]||''}))});
   });
   const must=S.plan.must.filter(it=>P(it.id)),mp=Math.ceil(must.length/8);
-  if(secOn('must'))for(let k=0;k<must.length;k+=8)pages.push({type:'grid8',eyebrow:'Must-have shots',title:'꼭 찍고 싶은 컷',sub:`Must-have Shots  ${k/8+1}/${mp}`,items:must.slice(k,k+8)});
+  if(S.dk!=='hv'&&secOn('must'))for(let k=0;k<must.length;k+=8)pages.push({type:'grid8',eyebrow:'Must-have shots',title:'꼭 찍고 싶은 컷',sub:`Must-have Shots  ${k/8+1}/${mp}`,items:must.slice(k,k+8)});
   const hvB=S.plan.hv.filter(h=>P(h.dress)||h.hl.some(x=>P(x.id))||h.dressTxt);
-  if(secOn('hv'))hvB.forEach((h,k)=>pages.push({type:'hvb',h,eyebrow:`Hair variation · Bride ${String(k+1).padStart(2,'0')}`,title:`헤어 변형 · 신부 ${k+1}. ${h.dressTxt||'드레스'}`,sub:'드레스마다 원하는 헤어를 모아 왔어요'}));
+  if(S.dk==='hv')hvB.forEach((h,k)=>pages.push({type:'hvb',h,eyebrow:`Hair variation · Bride ${String(k+1).padStart(2,'0')}`,title:`헤어 변형 · 신부 ${k+1}. ${h.dressTxt||'드레스'}`,sub:'드레스마다 원하는 헤어를 모아 왔어요'}));
   const gvs=S.plan.gv.filter(g=>P(g.outfit)||P(g.hair)||g.outfitTxt);
-  if(secOn('gv'))gvs.forEach((g,k)=>pages.push({type:'gvb',g,eyebrow:`Hair variation · Groom ${String(k+1).padStart(2,'0')}`,title:`헤어 변형 · 신랑 ${k+1}. ${g.outfitTxt||'의상'}`,sub:'신랑은 의상을 한 번 바꿔요'}));
+  if(S.dk==='hv')gvs.forEach((g,k)=>pages.push({type:'gvb',g,eyebrow:`Hair variation · Groom ${String(k+1).padStart(2,'0')}`,title:`헤어 변형 · 신랑 ${k+1}. ${g.outfitTxt||'의상'}`,sub:'신랑은 의상을 한 번 바꿔요'}));
+  if(S.dk==='hv')return pages;
   const inc=lib.filter(p=>!p.deckOff),poff=new Set(i.placeOff||[]);
   const groups=secOn('bg')?[...tagList().map(t=>[t,inc.filter(p=>p.bg===t)]),['기타',inc.filter(p=>!p.bg)]].filter(g=>g[1].length&&!poff.has(g[0])):[];
   for(const [t,ps] of groups){
@@ -1220,7 +1221,7 @@ async function deckPdf(){
     const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape',unit:'px',format:[DW,DH],hotfixes:['px_scaling'],compress:true});
     for(let k=0;k<deck.urls.length;k++){if(k)doc.addPage([DW,DH],'landscape');const d=await blobToData(await fetch(deck.urls[k]).then(r=>r.blob()));doc.addImage(d,'JPEG',0,0,DW,DH)}
     const clean=v=>String(v||'').replace(/[^\p{L}\p{N} _-]/gu,'');
-    const name=S.dk==='hm'?`헤메시안${S.plan.shop?'_'+clean(S.plan.shop):''}.pdf`:'웨딩촬영시안'+(S.info.studio?'_'+clean(S.info.studio):'')+'.pdf';
+    const name=S.dk==='hv'?'헤어변형시안.pdf':S.dk==='hm'?`헤메시안${S.plan.shop?'_'+clean(S.plan.shop):''}.pdf`:'웨딩촬영시안'+(S.info.studio?'_'+clean(S.info.studio):'')+'.pdf';
     await saveFile(name,doc.output('blob'));toast('PDF를 저장했어요');
   }catch(e){toast(e?.code==='declined'?'저장을 취소했어요':'PDF를 만들지 못했어요. 인터넷 연결을 확인해 주세요')}
 }
@@ -1273,8 +1274,8 @@ function renderPreview(){
   const seg=`<div class="pv-seg" role="tablist"><button data-pv="sum" aria-selected="${S.pv!=='deck'}">요약</button><button data-pv="deck" aria-selected="${S.pv==='deck'}">슬라이드 (PPT)</button></div>`;
   if(S.pv==='deck'){
     const ready=deck.key===deckKey()&&deck.urls.length;
-    const dseg=`<div class="pv-seg" style="margin-top:8px"><button data-dk="studio" aria-selected="${S.dk!=='hm'}">스튜디오 시안</button><button data-dk="hm" aria-selected="${S.dk==='hm'}">${esc(S.plan.shop||'헤메')} 헤메 시안</button></div>`;
-    $('#pv').innerHTML=seg+dseg+(ready?`<div class="pv-acts"><button class="primary" data-act="pdf">PDF로 저장</button>${S.dk==='hm'?'':'<button class="primary sec" data-act="deckedit">빼고 넣기</button>'}</div><p class="hint" style="margin:-6px 0 14px">${deck.urls.length}장 · 사진을 고치면 슬라이드도 자동으로 다시 만들어져요.</p><div class="deck">${deck.urls.map(u=>`<img src="${u}" alt="">`).join('')}</div>`:`<p class="hint" id="deckMsg" style="padding:40px 0;text-align:center">슬라이드 만드는 중…</p>`);
+    const dseg=`<div class="pv-seg" style="margin-top:8px"><button data-dk="studio" aria-selected="${S.dk==='studio'}">스튜디오 시안</button><button data-dk="hv" aria-selected="${S.dk==='hv'}">헤어 변형</button><button data-dk="hm" aria-selected="${S.dk==='hm'}">${esc(S.plan.shop||'헤메')} 헤메</button></div>`;
+    $('#pv').innerHTML=seg+dseg+(ready?`<div class="pv-acts"><button class="primary" data-act="pdf">PDF로 저장</button>${S.dk==='studio'?'<button class="primary sec" data-act="deckedit">빼고 넣기</button>':''}</div><p class="hint" style="margin:-6px 0 14px">${deck.urls.length}장 · 사진을 고치면 슬라이드도 자동으로 다시 만들어져요.</p><div class="deck">${deck.urls.map(u=>`<img src="${u}" alt="">`).join('')}</div>`:`<p class="hint" id="deckMsg" style="padding:40px 0;text-align:center">슬라이드 만드는 중…</p>`);
     if(!ready)buildDeck();
     return;
   }
@@ -1497,7 +1498,7 @@ $('#panel').addEventListener('change',e=>{if(e.target.dataset.tm!=null)return re
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&(e.target.id==='shotCap'||e.target.id==='iedCap')){e.preventDefault();closeSheet()}});
 
 /* ---------- 시작 ---------- */
-try{const t=localStorage.getItem('wtab');if(t)S.tab=t;S.dk=localStorage.getItem('wdk')==='hm'?'hm':'studio';S.cs=localStorage.getItem('wcs')||'looks';S.who=localStorage.getItem('wwho')==='groom'?'groom':'bride';S.grouped=localStorage.getItem('wgrp')!=='0';S.pv=localStorage.getItem('wpv')||'sum'}catch{}
+try{const t=localStorage.getItem('wtab');if(t)S.tab=t;S.dk=['hm','hv'].includes(localStorage.getItem('wdk'))?localStorage.getItem('wdk'):'studio';S.cs=localStorage.getItem('wcs')||'looks';S.who=localStorage.getItem('wwho')==='groom'?'groom':'bride';S.grouped=localStorage.getItem('wgrp')!=='0';S.pv=localStorage.getItem('wpv')||'sum'}catch{}
 render();
 (async()=>{
   let d=null,a=null,dl=null;
