@@ -1017,12 +1017,15 @@ async function photoGrid(c,items,x0,x1,top,bottom,cols=4,rows=2){
     drawPhoto(c,p?await loadImg(p.url):null,x,y,w,h,it.fr,8);
     if(it.cap)text(c,it.cap,x,y+h+22,14,{w:700,max:w})}
 }
-const DECK_SEC=[['bg','배경별 사진'],['looks','희망 구성 (착장)'],['cover','표지'],['must','꼭 찍고 싶은 컷'],['cuts','착장별 컷']];
+const DECK_SEC=[['sum','요약'],['bg','배경별 사진'],['looks','희망 구성 (착장)'],['cover','표지'],['must','꼭 찍고 싶은 컷'],['cuts','착장별 컷']];
 const SEC_OFF_DEF=['cover','cuts','must','looks'];
 const secOn=k=>SEC_OFF_DEF.includes(k)?(S.info.deckOn||[]).includes(k):!(S.info.deckOff||[]).includes(k);
 function deckPlan(){
   const ls=looks(),lib=photos(),i=S.info,pages=[];
   if(S.dk==='hm'){pages.push({type:'hm2',eyebrow:'Hair & Makeup',title:`${S.plan.shop?S.plan.shop+' ':''}헤메 시안`,sub:'신부는 메이크업 · 헤어, 신랑은 헤어예요   |   체크는 꼭 해주시고, 주의는 피해주세요'});return pages}
+  const inc0=lib.filter(p=>!p.deckOff),poff0=new Set(i.placeOff||[]);
+  const sumG=S.dk!=='hv'&&secOn('sum')&&secOn('bg')?[...tagList().map(t=>[t,inc0.filter(p=>p.bg===t)]),['기타',inc0.filter(p=>!p.bg)]].filter(g=>g[1].length&&!poff0.has(g[0])):[];
+  if(S.dk!=='hv'&&secOn('sum')&&(sumG.length||i.date||i.studio||i.mood))pages.push({type:'sum',groups:sumG});
   if(S.dk!=='hv'&&secOn('cover'))pages.push({type:'cover'});
   ls.forEach((l,n)=>{
     if(S.dk!=='hv'&&secOn('looks'))pages.push({type:'look',l,n});
@@ -1214,7 +1217,26 @@ async function drawHV(x,pg){
 }
 async function drawPage(pg,n,total){
   const c=document.createElement('canvas');c.width=DW;c.height=DH;const x=c.getContext('2d');
-  if(pg.type==='cover'){
+  if(pg.type==='sum'){
+    frame(x,{},n,total);const i=S.info,G=pg.groups,tot=G.reduce((a,g)=>a+g[1].length,0);
+    x.save();rr(26,x,26,520,DH-52,22);x.clip();x.fillStyle=C.soft;x.fillRect(26,26,520,DH-52);x.restore();
+    eyebrow(x,'Summary',M,M+20);
+    text(x,'촬영 요약',M,M+92,54,{w:700});x.fillStyle=C.acc;x.fillRect(M,M+120,48,3);
+    let y=M+190;for(const [k,v] of [['촬영일',i.date],['스튜디오',i.studio],['원하는 분위기',i.mood],['배경',G.length?`${G.length}곳 · 참고 컷 ${tot}장`:'']]){if(!v)continue;text(x,k,M,y,15,{w:600,color:C.mute});wrap(x,v,M,y+32,24,520-2*M+10,2,{w:650});y+=(x.measureText(v).width>520-2*M?112:82)}
+    const X=610,W=DW-M-X;eyebrow(x,'Pose by space',X,M+20);text(x,'배경별 촬영 순서',X,M+64,32,{w:700});
+    text(x,'다음 장부터 배경마다 찍고 싶은 컷이 이어져요',X,M+98,16,{w:500,color:C.mute});
+    x.fillStyle=C.line;x.fillRect(X,M+116,W,2);
+    if(!G.length)text(x,'사진보관함에서 배경 태그를 달면 여기에 정리돼요',X,M+170,19,{w:500,color:C.mute});
+    const show=G.slice(0,12),cols=show.length>8?3:show.length>4?2:1,rows=Math.ceil(show.length/cols),colGap=cols>2?28:36,cw=(W-(cols-1)*colGap)/cols,top=M+140,rh=Math.min(150,(DH-100-top)/rows);
+    for(const [k,[t,ps]] of show.entries()){const cx=X+(k%cols)*(cw+colGap),cy=top+Math.floor(k/cols)*rh;
+      x.fillStyle=C.acc;x.beginPath();x.arc(cx+17,cy+20,16,0,7);x.fill();text(x,k+1,cx+17,cy+26,16,{w:700,color:'#fff',align:'center'});
+      text(x,t,cx+44,cy+27,21,{w:700,max:cw-130});text(x,`${ps.length}컷`,cx+cw,cy+27,16,{w:700,color:C.acc,align:'right'});
+      const th=rh-58,tw=th*3/4,nT=Math.max(1,Math.min(ps.length,Math.floor((cw-44+8)/(tw+8))));
+      for(let j=0;j<nT;j++)drawPhoto(x,await loadImg(ps[j].url),cx+44+j*(tw+8),cy+40,tw,th,null,6);
+      if(Math.floor(k/cols)<rows-1){x.fillStyle=C.line;x.fillRect(cx,cy+rh-8,cw,1)}
+    }
+    if(G.length>12)text(x,`외 ${G.length-12}곳`,DW-M,DH-100,15,{w:600,color:C.mute,align:'right'});
+  }else if(pg.type==='cover'){
     frame(x,{},n,total);const i=S.info,ls=looks();
     x.save();rr(26,x,26,560,DH-52,22);x.clip();x.fillStyle=C.soft;x.fillRect(26,26,560,DH-52);x.restore();
     eyebrow(x,'Wedding shooting plan',M,M+20);
