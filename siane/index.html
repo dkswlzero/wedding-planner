@@ -702,19 +702,20 @@ function renderLooks(){
 
 /* ---------- 헤메 · 헤어변형 · 꼭 찍고 싶은 컷 (plan) ---------- */
 const newPref=()=>({good:[],bad:[],like:'',hate:''});
-const newGG=()=>({o:[{outfit:'',outfitTxt:''},{outfit:'',outfitTxt:''}],hair:'',hairTxt:'',comment:''});
+const newGG=()=>({o:[{outfit:'',outfitTxt:''},{outfit:'',outfitTxt:''}],himgs:[],hair:'',hairTxt:'',comment:''});
 function planDefault(){return {shop:'꼼나나',makeup:newPref(),mkg:newPref(),hair:newPref(),hv:[],gv:[{outfit:'',outfitTxt:''},{outfit:'',outfitTxt:''}],gh:{hair:'',hairTxt:'',comment:''},gg:[newGG(),newGG()],must:[]}}
 function normPlan(v){const d=planDefault();v=v&&typeof v==='object'?JSON.parse(JSON.stringify(v)):{};
   const pref=x=>({good:Array.isArray(x?.good)?x.good:[],bad:Array.isArray(x?.bad)?x.bad:[],like:String(x?.like||''),hate:String(x?.hate||'')});
   const out={shop:typeof v.shop==='string'?v.shop:d.shop,makeup:pref(v.makeup),mkg:pref(v.mkg),hair:pref(v.hair),hv:(Array.isArray(v.hv)?v.hv:[]).map(h=>{const o={...h};if(!Array.isArray(o.hl))o.hl=(o.hairs||[]).filter(Boolean).map(id=>({id,cap:''}));if(o.comment==null)o.comment=o.hairTxt||'';delete o.hairs;delete o.hairTxt;if(!Array.isArray(o.hs)){o.hs=o.hl.length||o.comment?[{name:'',imgs:o.hl,comment:o.comment||''}]:[];o.hl=[];o.comment=''}o.hs=o.hs.map(g=>({name:String(g?.name||''),imgs:Array.isArray(g?.imgs)?g.imgs:[],comment:String(g?.comment||''),...(g?._arm?{_arm:true}:{})}));return o}),gv:Array.isArray(v.gv)?v.gv:d.gv,gh:v.gh&&typeof v.gh==='object'?v.gh:(()=>{const g0=(v.gv||[]).find(g=>g.hair)||{};return {hair:g0.hair||'',hairTxt:g0.hairTxt||'',comment:(v.gv||[]).map(g=>g.comment).filter(Boolean).join(' / '),fr:g0.fr?.hair?{hair:g0.fr.hair}:undefined}})(),must:Array.isArray(v.must)?v.must:[]};
   if(!Array.isArray(v.gg)){const go=(out.gv||[]).map(g=>({outfit:g.outfit||'',outfitTxt:g.outfitTxt||'',...(g.fr?.outfit?{fr:{outfit:g.fr.outfit}}:{})}));while(go.length<2)go.push({outfit:'',outfitTxt:''});out.gg=[{o:go,hair:out.gh?.hair||'',hairTxt:out.gh?.hairTxt||'',comment:out.gh?.comment||'',...(out.gh?.fr?.hair?{fr:{hair:out.gh.fr.hair}}:{})},newGG()]}else out.gg=v.gg.map(g=>({...g,o:Array.isArray(g?.o)?g.o:[]}));
+  out.gg.forEach(g=>{if(!Array.isArray(g.himgs)){g.himgs=g.hair?[{id:g.hair,cap:'',...(g.fr?.hair?{fr:g.fr.hair}:{})}]:[]}g.hair='';});
   return out}
 S.plan=planDefault();
 let planSent='';
 function savePlan(){const j=JSON.stringify(S.plan);planSent=j;if(db)db.doc('meta/plan').set(JSON.parse(j)).catch(()=>toast('저장에 실패했어요'))}
 function planRefs(){const p=S.plan,ids=[];
   for(const k of ['makeup','mkg','hair'])for(const g of ['good','bad'])p[k][g].forEach(it=>ids.push(it.id));
-  p.hv.forEach(h=>{ids.push(h.dress);(h.hl||[]).forEach(x=>ids.push(x.id));(h.hs||[]).forEach(g=>g.imgs.forEach(x=>ids.push(x.id)))});p.gv.forEach(g=>{ids.push(g.outfit,g.hair)});ids.push(p.gh?.hair);(p.gg||[]).forEach(g=>{ids.push(g.hair);g.o.forEach(o=>ids.push(o.outfit))});p.must.forEach(it=>ids.push(it.id));
+  p.hv.forEach(h=>{ids.push(h.dress);(h.hl||[]).forEach(x=>ids.push(x.id));(h.hs||[]).forEach(g=>g.imgs.forEach(x=>ids.push(x.id)))});p.gv.forEach(g=>{ids.push(g.outfit,g.hair)});ids.push(p.gh?.hair);(p.gg||[]).forEach(g=>{ids.push(g.hair);(g.himgs||[]).forEach(x=>ids.push(x.id));g.o.forEach(o=>ids.push(o.outfit))});p.must.forEach(it=>ids.push(it.id));
   return new Set(ids.filter(Boolean))}
 
 /* 범용 사진 고르기: 앨범 또는 사진보관함 */
@@ -780,9 +781,9 @@ function renderPlanPanel(){
       <div class="lab">의상 <em>이 헤어로 찍을 의상</em></div>
       <div class="hvrow">${g.o.map((o,j)=>`<div class="slotw"><button class="slot" data-hvs="go:${gi}-${j}:outfit"><span class="ph${P(o.outfit)?' on':''}">${imgF(o.outfit,o.fr?.outfit)||'+'}</span><span>의상 ${j+1}</span></button><input class="stx" data-pk="gg.${gi}.o.${j}.outfitTxt" value="${esc(o.outfitTxt||'')}" placeholder="예: 블랙 턱시도"><button class="ghost" style="min-height:30px;font-size:12px;padding:0 8px" data-godel="${gi}:${j}">의상 빼기</button></div>`).join('')}
       <div class="slotw"><button class="slot" data-goadd="${gi}"><span class="ph">+</span><span>의상 추가</span></button></div></div>
-      <div class="lab">헤어</div>
-      <div class="hvrow"><div class="slotw"><button class="slot" data-hvs="gg:${gi}:hair"><span class="ph${P(g.hair)?' on':''}">${imgF(g.hair,g.fr?.hair)||'+'}</span><span>헤어 ${gi+1}</span></button></div>
-      <div style="grid-column:span 2"><input data-pk="gg.${gi}.hairTxt" value="${esc(g.hairTxt||'')}" placeholder="헤어 이름 (예: ${gi?'올린머리':'내린머리'})"></div></div>
+      <div class="lab">헤어 <em>사진 여러 장 가능</em></div>
+      <input data-pk="gg.${gi}.hairTxt" value="${esc(g.hairTxt||'')}" placeholder="헤어 이름 (예: ${gi?'올린머리':'내린머리'})">
+      <div class="shots wrap" style="margin-top:8px">${g.himgs.filter(it=>P(it.id)).map((it,k)=>`<button class="s cut" data-ghi="${gi}:${k}">${img(it.id)}${it.cap?'<i>메모</i>':''}</button>`).join('')}<button class="s plus" data-ghimg="${gi}" aria-label="헤어 사진 추가">+</button></div>
       <div class="lab">코멘트</div><textarea data-pk="gg.${gi}.comment" placeholder="예: 이마 살짝 보이게 해주세요">${esc(g.comment||'')}</textarea></div>`).join('');
     cp.innerHTML=`<h3 class="sech">신부 <em>드레스 한 벌에 슬라이드 한 장 · 헤어마다 사진 여러 장과 코멘트를 넣어요</em></h3>${p.hv.map(card).join('')}
     <div class="newlook"><button class="chip" data-act="hvadd">+ 드레스 추가</button>${looks().some(l=>P(l.dress))?'<button class="chip" data-act="hvfrom">착장에서 드레스 불러오기</button>':''}</div>
@@ -813,6 +814,11 @@ function planClick(e){
   const hsx=e.target.closest('[data-hsi]');
   if(hsx){const [i,j,k]=hsx.dataset.hsi.split(':').map(Number),get=()=>(S.plan.hv[i]?.hs[j]?.imgs||[]).filter(x=>P(x.id))[k],it=get();if(!it)return;
     return openIED({title:`헤어 ${j+1} 사진`,id:it.id,cap:it.cap,ph:'예: 앞머리 이렇게',onCap:v=>{const c=get();if(c){c.cap=v;savePlan();renderPlanPanel()}},onRemove:()=>{const c=get(),g=S.plan.hv[i]?.hs[j];if(!c||!g)return;g.imgs=g.imgs.filter(x=>x!==c);savePlan();dropIfOrphan(c.id);renderPlanPanel()}})}
+  const ghm=e.target.closest('[data-ghimg]');
+  if(ghm){const gi=+ghm.dataset.ghimg;return openGP({title:`신랑 헤어 ${gi+1} 사진`,kind:'신랑헤어',multi:true,onDone:ids=>{const g=S.plan.gg[gi];if(!g)return;g.himgs.push(...ids.map(id=>({id,cap:''})));savePlan();renderPlanPanel()}})}
+  const ghx=e.target.closest('[data-ghi]');
+  if(ghx){const [gi,k]=ghx.dataset.ghi.split(':').map(Number),get=()=>(S.plan.gg[gi]?.himgs||[]).filter(x=>P(x.id))[k],it=get();if(!it)return;
+    return openIED({title:`신랑 헤어 ${gi+1} 사진`,id:it.id,cap:it.cap,ph:'예: 이마 이 정도',onCap:v=>{const c=get();if(c){c.cap=v;savePlan();renderPlanPanel()}},onRemove:()=>{const c=get(),g=S.plan.gg[gi];if(!c||!g)return;g.himgs=g.himgs.filter(x=>x!==c);savePlan();dropIfOrphan(c.id);renderPlanPanel()}})}
   const goa=e.target.closest('[data-goadd]');
   if(goa){const g=S.plan.gg[+goa.dataset.goadd];if(g){g.o.push({outfit:'',outfitTxt:''});savePlan();renderPlanPanel()}return}
   const god=e.target.closest('[data-godel]');
@@ -1027,7 +1033,7 @@ function deckPlan(){
   if(S.dk!=='hv'&&secOn('must'))for(let k=0;k<must.length;k+=8)pages.push({type:'grid8',eyebrow:'Must-have shots',title:'꼭 찍고 싶은 컷',sub:`Must-have Shots  ${k/8+1}/${mp}`,items:must.slice(k,k+8)});
   const hvB=S.plan.hv.filter(h=>P(h.dress)||h.hs.some(g=>g.imgs.some(x=>P(x.id)))||h.dressTxt);
   if(S.dk==='hv')hvB.forEach((h,k)=>pages.push({type:'hvb',h,eyebrow:`Hair variation · Bride ${String(k+1).padStart(2,'0')}`,title:`헤어 변형 · 신부 ${k+1}. ${h.dressTxt||'드레스'}`,sub:'드레스마다 원하는 헤어를 모아 왔어요'}));
-  const ggs=S.plan.gg.filter(g=>P(g.hair)||g.o.some(o=>P(o.outfit))||g.hairTxt);
+  const ggs=S.plan.gg.filter(g=>g.himgs.some(x=>P(x.id))||g.o.some(o=>P(o.outfit))||g.hairTxt);
   if(S.dk==='hv'&&ggs.length)pages.push({type:'ggb',eyebrow:'Hair variation · Groom',title:'헤어 변형 · 신랑',sub:'헤어는 한 번 바꿔요 · 헤어마다 의상 2벌'});
   if(S.dk==='hv')return pages;
   const inc=lib.filter(p=>!p.deckOff),poff=new Set(i.placeOff||[]);
@@ -1171,12 +1177,16 @@ async function drawGG(x){
   x.fillStyle=C.line;x.fillRect(M+half+gap/2,top,1.5,DH-96-top);
   for(let k=0;k<gs.length;k++){const g=gs[k],x0=M+k*(half+gap);
     const lw=text(x,`헤어 ${k+1}`,x0,top+16,19,{w:800,color:C.acc});if(g.hairTxt)text(x,g.hairTxt,x0+lw+10,top+16,19,{w:700,max:half-lw-10});
-    const os=g.o.filter(o=>P(o.outfit)).slice(0,3),items=[...os.map((o,j)=>({id:o.outfit,fr:o.fr?.outfit,cap:`의상 ${j+1}`+(o.outfitTxt?' · '+o.outfitTxt:'')})),{id:g.hair,fr:g.fr?.hair,cap:'헤어',hair:true}];
-    const py=top+34,ph=DH-96-cb-16-py-capH,sep=20,n=items.length,ig=14;
-    let w=(half-sep-(n-1)*ig)/n,h=w*4/3;if(h>ph){h=ph;w=h*3/4}
-    let xx=x0;
-    for(const it of items){if(it.hair){xx+=sep-ig;x.fillStyle=C.line;x.fillRect(xx-sep/2+ig/2,py,1,h)}
-      drawPhoto(x,P(it.id)?await loadImg(P(it.id).url):null,xx,py,w,h,it.fr,8);text(x,it.cap,xx,py+h+22,15,{w:700,color:it.hair?C.acc:C.ink,max:w});xx+=w+ig}
+    const os=g.o.filter(o=>P(o.outfit)).slice(0,3).map((o,j)=>({id:o.outfit,fr:o.fr?.outfit,cap:`의상 ${j+1}`+(o.outfitTxt?' · '+o.outfitTxt:'')}));
+    const hs=g.himgs.filter(it=>P(it.id)).slice(0,4).map((it,j,a)=>({id:it.id,fr:it.fr,cap:it.cap||(a.length>1?`헤어 ${j+1}`:'헤어'),hair:true}));
+    const py=top+34,bot=DH-96-cb-16,ig=14,sep=20;
+    const row=async(items,y,maxH,sepAt)=>{const n=items.length;if(!n)return 0;const extra=sepAt>0?sep-ig:0;
+      let w=(half-extra-(n-1)*ig)/n,h=w*4/3;if(h>maxH){h=maxH;w=h*3/4}let xx=x0;
+      for(let i=0;i<n;i++){const it=items[i];if(sepAt>0&&i===sepAt){xx+=extra;x.fillStyle=C.line;x.fillRect(xx-sep/2-ig/2+ig/2,y,1,h)}
+        drawPhoto(x,await loadImg(P(it.id).url),xx,y,w,h,it.fr,8);text(x,it.cap,xx,y+h+22,15,{w:700,color:it.hair?C.acc:C.ink,max:w});xx+=w+ig}
+      return h};
+    if(os.length+hs.length<=4)await row([...os,...hs],py,bot-py-capH,os.length&&hs.length?os.length:0);
+    else{const rh=(bot-py-2*capH-12)/2;const h1=await row(os,py,rh,0);await row(hs,py+(os.length?h1+capH+12:0),os.length?rh:bot-py-capH,0)}
     const by=DH-96-cb;rr(x0,x,by,half,cb,10);x.fillStyle='#fff';x.fill();x.lineWidth=1.5;x.strokeStyle='#d9cdc8';x.stroke();
     text(x,'코멘트',x0+16,by+28,15,{w:800,color:C.acc});
     if(String(g.comment||'').trim())wrap(x,g.comment,x0+82,by+28,15,half-100,2,{w:500,lh:1.45});else text(x,'—',x0+82,by+28,15,{w:500,color:C.mute});
